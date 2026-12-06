@@ -19,7 +19,7 @@ sys.path.insert(0, str(HERE))
 import validate_gaitpdb as v  # noqa: E402
 
 C = {"OURS": "#257de0", "OURS_v1": "#f47230", "B20": "#00b894", "B5": "#f2a600", "REF": "#191919"}
-LAB = {"OURS": "This software (v2 detector)", "OURS_v1": "This software (v1 detector)",
+LAB = {"OURS": "This software (v3 detector)", "OURS_v1": "This software (v1 detector)",
        "B20": "Baseline: fixed 20 N", "B5": "Baseline: 5 % of P95", "REF": "Reference (8-sensor total)"}
 MK = {"OURS": "o", "OURS_v1": "s", "B20": "^", "B5": "D"}
 plt.rcParams.update({"font.size": 8.5, "axes.spines.top": False, "axes.spines.right": False,

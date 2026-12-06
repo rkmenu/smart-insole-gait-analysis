@@ -7,8 +7,8 @@ published WITH the dataset by its authors (their own algorithm, not ours).
 RAW_DIR: the downloaded gaitndd files (RECORDS, subject-description.txt, <rec>.hea/.let/.rit/.ts).
 Reads WFDB records with the `wfdb` package (pip install wfdb).
 
-Data: one force-sensitive resistor signal per foot (whole-foot load), 300 Hz, 5 min of walking along a 77 m
-hallway; 16 controls, 15 Parkinson's, 20 Huntington's, 13 ALS. The .ts file of each record lists, per left
+Data (doi:10.13026/C27G6C, ODC-By 1.0): one force-sensitive resistor signal per foot (whole-foot load), 300 Hz,
+5 min of walking at the usual pace; 16 controls, 15 Parkinson's, 20 Huntington's, 13 ALS. The .ts file of each record lists, per left
 stride, the time of the left heel strike that ends it (column 1, s) and the left/right stride, swing and stance
 times (columns 2-5, 8-9) computed by the dataset's authors. That is the reference here (REFTS). The table keeps
 strides that span turns or pauses, so REFTS applies the software's stride limit to the reference strides too

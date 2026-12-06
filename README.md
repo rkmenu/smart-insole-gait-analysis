@@ -11,7 +11,7 @@ It is research software, not a clinical or diagnostic tool.
 Version 1.3.0: detector v3 (local noise floor, follows slow baseline drift) is the default; a 95 % confidence
 interval of stride CV and a quality flag per recording; a second validation dataset (gaitndd); `pip install`;
 automatic tests on Windows, macOS and Linux; API reference in [docs/API.md](docs/API.md). Version 1.2.0 added an
-optional outlier-stride filter and a head-to-head comparison with PIN2GPI. Release 1.1.0 is archived on Zenodo: [doi:10.5281/zenodo.24883892](https://doi.org/10.5281/zenodo.24883892). License: MIT. Python 3, depends on NumPy, pandas, Matplotlib (SciPy for the validation script).
+optional outlier-stride filter and a head-to-head comparison with PIN2GPI. Release 1.3.0 is archived on Zenodo: [doi:10.5281/zenodo.24884809](https://doi.org/10.5281/zenodo.24884809) (1.1.0: [doi:10.5281/zenodo.24883892](https://doi.org/10.5281/zenodo.24883892)). License: MIT. Python 3.10 or later, depends on NumPy, pandas, Matplotlib (SciPy and wfdb for the validation scripts).
 
 ## Repository layout
 
@@ -89,8 +89,9 @@ features are zero there, and its eight sensors per foot are reduced to the insol
 
 ### Second dataset: Gait in Neurodegenerative Disease
 
-PhysioNet "Gait in Neurodegenerative Disease" 1.0.0 (physionet.org/content/gaitndd/1.0.0/; not redistributed
-here, see its page for the licence): 64 recordings of 5 min hallway walking, 300 Hz, one force-sensitive resistor under each foot.
+PhysioNet "Gait in Neurodegenerative Disease Database" 1.0.0, doi:10.13026/C27G6C, Open Data Commons Attribution
+License 1.0 (not redistributed here): 64 recordings (16 controls, 15 Parkinson's disease, 20 Huntington's disease,
+13 ALS) of 5 min of walking at the usual pace, 300 Hz, one force-sensitive resistor under each foot.
 The reference is the stride, swing and stance table (`.ts`) the dataset's authors computed with their own
 software, so this tests agreement with an independent method, not with a force plate.
 
@@ -115,4 +116,4 @@ a different definition from a force threshold, so part of its timing offset is b
 
 ## Cite
 
-See `CITATION.cff`. Version 1.1.0 can be cited as: Ra J. smart-insole-gait-analysis: gait events and stride variability from in-shoe vertical force sensors, version 1.1.0. Zenodo; 2026. https://doi.org/10.5281/zenodo.24883892. A paper describing the software and its validation is in preparation.
+See `CITATION.cff`. Version 1.3.0 can be cited as: Ra J. smart-insole-gait-analysis: gait events and stride variability from in-shoe vertical force sensors, version 1.3.0. Zenodo; 2026. https://doi.org/10.5281/zenodo.24884809. A paper describing the software and its validation is in preparation.

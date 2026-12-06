@@ -6,6 +6,9 @@ date-released: 2026-12-06
 license: MIT
 identifiers:
   - type: doi
+    value: 10.5281/zenodo.24884809
+    description: "Archived release v1.3.0 (Zenodo)"
+  - type: doi
     value: 10.5281/zenodo.24883892
     description: "Archived release v1.1.0 (Zenodo)"
 repository-code: "https://github.com/rkmenu/smart-insole-gait-analysis"

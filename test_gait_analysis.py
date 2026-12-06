@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""Unit and end-to-end tests for gait_analysis.py on SYNTHETIC signals with known events.
+
+    python -m pytest -q test_gait_analysis.py      (or: python test_gait_analysis.py)
+
+Covers the step detector (v1 and noise-aware v2) and the three defects found on public data (2026-12-06) and the core detector:
+  1. find_sync_stamps must report no stamps when the recording has none
+  2. reliability.csv must have a header (readable by pandas) when there is no retest condition
+  3. a pause between steps must not produce an 11 s "stride" that inflates stride CV
+"""
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import gait_analysis as ga  # noqa: E402
+
+FS = 100
+
+
+def synth_walk(dur=60.0, stride=1.1, duty=0.62, pauses=(), stamps=False, noise=0.0, seed=0, bw=700.0):
+    """Five-sensor vertical force for right-foot walking with known heel strikes / toe-offs.
+
+    pauses: list of (time_s, length_s); walking stops for that long (no contact) at that time.
+    stamps: add three sharp stamps at the start and end (the sync pattern of the pilot protocol).
+    Returns t, F [n,5], hs (s), to (s).
+    """
+    rng = np.random.default_rng(seed)
+    t = np.arange(0, dur, 1 / FS)
+    F = np.zeros((t.size, 5))
+    centre, width, share = [.15, .40, .65, .70, .86], [.12, .15, .12, .12, .07], [.30, .10, .18, .25, .18]
+    hs, to = [], []
+    t0 = 5.0
+    pauses = list(pauses)
+    while t0 + stride < dur - 5:
+        if pauses and t0 >= pauses[0][0]:
+            t0 += pauses.pop(0)[1]
+            continue
+        st = stride * duty * rng.uniform(0.97, 1.03)
+        m = (t >= t0) & (t < t0 + st)
+        p = (t[m] - t0) / st
+        for i in range(5):
+            F[m, i] = share[i] * bw * np.exp(-((p - centre[i]) / width[i]) ** 2) * np.sin(np.pi * p) ** 0.3
+        hs.append(t0)
+        to.append(t0 + st)
+        t0 += stride * rng.uniform(0.98, 1.02)
+    if stamps:
+        for ts in (1.0, 1.6, 2.2, dur - 3.2, dur - 2.6, dur - 2.0):
+            m = np.abs(t - ts) < 0.08
+            F[m] += 0.35 * bw * (1 - np.abs(t[m] - ts) / 0.08)[:, None]
+    F += rng.normal(0, noise, F.shape)
+    return t, F, np.array(hs), np.array(to)
+
+
+def write_csv(path, t, F):
+    """Viewer CSV with force written as a z field (identity calibration: |dB| = F)."""
+    with open(path, "w") as fh:
+        fh.write("# SYNTHETIC test recording\n# baseline_mT," + ",".join(["0"] * 15) + "\n")
+        fh.write("t_ms,counter," + ",".join(f"{s}_{a}_mT" for s in ga.SENSORS for a in "xyz") + "\n")
+        for i in range(len(t)):
+            fh.write(f"{int(round(t[i] * 1000))},{i % 65536}," + ",".join(f"0,0,{v:.3f}" for v in F[i]) + "\n")
+
+
+IDENTITY = {"normal": {s: {"a": 1.0, "b": 0.0} for s in ga.SENSORS},
+            "shear": {s: {"K": [[1.0, 0.0], [0.0, 1.0]]} for s in ga.SENSORS}}
+
+
+# ---------- 1. sync stamps ----------
+def test_no_stamps_reported_when_none_present():
+    t, F, _, _ = synth_walk(stamps=False)
+    st = ga.find_sync_stamps(t, F.sum(1), FS)
+    assert st == [[], []], st
+
+
+def test_stamps_found_when_present():
+    t, F, _, _ = synth_walk(stamps=True)
+    st = ga.find_sync_stamps(t, F.sum(1), FS)
+    assert np.allclose(st[0], [1.0, 1.6, 2.2], atol=0.02), st
+    assert np.allclose(st[1], [56.8, 57.4, 58.0], atol=0.02), st
+
+
+def test_stamps_found_with_noise():
+    t, F, _, _ = synth_walk(stamps=True, noise=10.0, seed=3)
+    st = ga.find_sync_stamps(t, F.sum(1), FS)
+    assert len(st[0]) == 3 and len(st[1]) == 3, st
+
+
+# ---------- core detector ----------
+def test_detector_recovers_known_events():
+    t, F, hs, to = synth_walk(noise=5.0, seed=1)
+    steps, _ = ga.detect_steps(t, F.sum(1), FS)
+    assert len(steps) == len(hs), (len(steps), len(hs))
+    e_hs = np.array([t[h] for h, _ in steps]) - hs
+    e_to = np.array([t[o] for _, o in steps]) - to
+    # thresholds of 8 % / 4 % of peak shift events by a few samples; 40 ms bound is checked, not tuned
+    assert np.max(np.abs(e_hs)) < 0.04 and np.max(np.abs(e_to)) < 0.04, (e_hs, e_to)
+
+
+def test_detector_v2_tolerates_noise_floor():
+    # clipped noise lifts the swing-phase floor; v1 merged or split contacts here, v2 must not
+    t, F, hs, _ = synth_walk(noise=10.0, seed=7)
+    F = np.clip(F, 0, None)
+    steps, _ = ga.detect_steps(t, F.sum(1), FS, "v2")
+    assert abs(len(steps) - len(hs)) <= 1, (len(steps), len(hs))
+
+
+# ---------- 3. stride upper limit ----------
+def test_pause_does_not_create_long_stride():
+    t, F, hs, _ = synth_walk(pauses=[(25.0, 9.0)], seed=2)
+    steps, _ = ga.detect_steps(t, F.sum(1), FS)
+    feats = ga.step_features(t, F, np.zeros((len(t), 5, 2)), steps, FS)
+    assert feats["stride_s"].max() < 1.3, feats["stride_s"].max()
+    assert (~feats["stride_ok"]).sum() == 2        # the pause interval and the last step (no next step)
+    cv = 100 * feats["stride_s"].std() / feats["stride_s"].mean()
+    assert cv < 3.0, cv
+
+
+def test_stride_limit_rule():
+    assert ga.stride_limit(np.array([1.0, 1.1, 1.0, 9.0, np.nan])) == 1.5
+    assert ga.stride_limit(np.array([2.0, 2.1, 2.0])) == ga.MAX_STRIDE_S
+
+
+# ---------- 2. reliability.csv, end to end ----------
+def run_cli(files, events=None):
+    tmp = Path(tempfile.mkdtemp())
+    d = tmp / "data"
+    d.mkdir()
+    for name, (t, F) in files.items():
+        write_csv(d / f"{name}.csv", t, F)
+    (tmp / "calib.json").write_text(json.dumps(IDENTITY))
+    cmd = [sys.executable, str(HERE / "gait_analysis.py"), str(d), "--calib", str(tmp / "calib.json"),
+           "-o", str(tmp / "out")]
+    if events:
+        ev = tmp / "ev"
+        ev.mkdir()
+        for name, (hs, to) in events.items():
+            rows = [("HS", x) for x in hs] + [("TO", x) for x in to]
+            pd.DataFrame(rows, columns=["event", "time_s"]).to_csv(ev / f"{name}_events.csv", index=False)
+        cmd += ["--events-dir", str(ev)]
+    subprocess.run(cmd, check=True, capture_output=True)
+    return tmp / "out"
+
+
+def test_reliability_header_without_retest_and_summary_columns():
+    t, F, hs, to = synth_walk(stamps=True, seed=4)
+    out = run_cli({"P01_normal": (t, F)}, events={"P01_normal": (hs, to)})
+    rel = pd.read_csv(out / "reliability.csv")
+    assert list(rel.columns) == ["measure", "n", "ICC_3_1"] and rel.empty
+    summ = pd.read_csv(out / "participant_summary.csv")
+    for c in ("n_strides", "n_strides_excluded", "stride_cv_pct", "stance_cv_pct", "swing_cv_pct"):
+        assert c in summ.columns, c
+    ev = pd.read_csv(out / "event_validity.csv")
+    assert set(ev["event"]) == {"HS", "TO"}
+
+
+def test_event_times_keep_10ms_resolution_after_100s():
+    # steps_features.csv used to be written with 4 significant digits: 103.45 s became 103.5 s
+    t, F, hs, _ = synth_walk(dur=150.0, seed=5)
+    out = run_cli({"P01_normal": (t, F)})
+    st = pd.read_csv(out / "steps_features.csv")
+    late = st[st.t_hs_s > 100].t_hs_s.to_numpy()
+    err = np.array([np.min(np.abs(hs - x)) for x in late])
+    assert len(late) > 10 and err.max() < 0.04, err.max()
+
+
+def test_reliability_with_retest():
+    files = {}
+    for k in range(1, 5):
+        for cond in ("normal", "retest"):
+            t, F, _, _ = synth_walk(stride=0.95 + 0.1 * k, seed=10 * k + (cond == "retest"))
+            files[f"P0{k}_{cond}"] = (t, F)
+    out = run_cli(files)
+    rel = pd.read_csv(out / "reliability.csv").set_index("measure")
+    assert rel.loc["stride_s", "n"] == 4 and rel.loc["stride_s", "ICC_3_1"] > 0.9
+
+
+if __name__ == "__main__":
+    fails = 0
+    for name, fn in list(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            try:
+                fn()
+                print("PASS", name)
+            except AssertionError as e:
+                fails += 1
+                print("FAIL", name, e)
+    print(f"{fails} failed")
+    sys.exit(1 if fails else 0)

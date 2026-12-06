@@ -1,0 +1,14 @@
+{
+ "recordings": 192,
+ "new_any_detection": 0,
+ "old_any_detection": 192,
+ "strides_total": 18731,
+ "strides_excluded_by_limit": 124,
+ "recordings_with_exclusions": 70,
+ "stride_cv_median_with_limit": 5.1821460704659845,
+ "stride_cv_median_without_limit": 6.446731992319833,
+ "stride_cv_max_with_limit": 11.859113956519135,
+ "stride_cv_max_without_limit": 333.10441894194656,
+ "max_raw_stride_s": 52.326,
+ "cli_vs_rederived_stride_mean_maxdiff_s": 0.014580409356725221
+}

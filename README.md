@@ -1,8 +1,10 @@
 # smart-insole-gait-analysis
 
-Gait events, stride / stance / swing times, their variability (CV) and per-step load features from
-in-shoe force sensors, for a five-point instrumented insole (heel, lateral midfoot, 5th and 1st metatarsal
-heads, hallux). Validated on the public PhysioNet "Gait in Parkinson's Disease" dataset.
+A general tool for gait events, stride / stance / swing times, their variability (CV) and per-step load
+features from in-shoe force signals. Written for a five-point instrumented insole (heel, lateral midfoot,
+5th and 1st metatarsal heads, hallux); any in-shoe vertical-force recording can be used. Validated on a public
+PhysioNet gait dataset of healthy adults and people with Parkinson's disease ("Gait in Parkinson's Disease").
+It is research software, not a clinical or diagnostic tool.
 
 Version 1.1.0, archived on Zenodo: [doi:10.5281/zenodo.24883892](https://doi.org/10.5281/zenodo.24883892). License: MIT. Python 3, depends on NumPy, pandas, Matplotlib (SciPy for the validation script).
 

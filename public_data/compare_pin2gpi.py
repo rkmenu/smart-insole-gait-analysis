@@ -27,7 +27,8 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE.parent / "src"))
+sys.path.insert(0, str(HERE.parent / "tests"))
 import gait_analysis as ga  # noqa: E402
 import pin2gpi_port as p2g  # noqa: E402
 import validate_gaitpdb as vg  # noqa: E402

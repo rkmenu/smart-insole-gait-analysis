@@ -9,17 +9,23 @@ It is research software, not a clinical or diagnostic tool.
 Version 1.2.0 (adds an optional outlier-stride filter and a head-to-head comparison with PIN2GPI). The previous
 release, 1.1.0, is archived on Zenodo: [doi:10.5281/zenodo.24883892](https://doi.org/10.5281/zenodo.24883892). License: MIT. Python 3, depends on NumPy, pandas, Matplotlib (SciPy for the validation script).
 
+## Repository layout
+
+`src/gait_analysis.py` the software (one command-line program); `tests/` unit and end-to-end tests on synthetic
+walks; `public_data/` conversion, validation, figure and comparison scripts for the public dataset, with our results;
+`LICENSE.txt` MIT licence; `CITATION.cff` citation metadata.
+
 ## Install and test
 
 ```
 pip install -r requirements.txt
-python test_gait_analysis.py        # or: python -m pytest -q test_gait_analysis.py   (12 tests)
+python -m pytest -q tests            # or: python tests/test_gait_analysis.py   (12 tests)
 ```
 
 ## Use
 
 ```
-python gait_analysis.py DATA_DIR --calib calibration.json -o OUT_DIR [--detector v2|v1] [--outlier-mad K] [--events-dir REF_DIR]
+python src/gait_analysis.py DATA_DIR --calib calibration.json -o OUT_DIR [--detector v2|v1] [--outlier-mad K] [--events-dir REF_DIR]
 ```
 
 `DATA_DIR` holds one CSV per recording, named `<participant>_<condition>.csv` (for example `P01_normal.csv`,
@@ -57,7 +63,7 @@ License 1.0 (not redistributed here; download it from PhysioNet).
 ```
 aws s3 sync --no-sign-request s3://physionet-open/gaitpdb/1.0.0/ RAW --exclude "*" --include "*_01.txt" --include "*_10.txt" --include "demographics.txt"
 python public_data/adapt_gaitpdb.py RAW CONV
-python gait_analysis.py CONV --calib CONV/calibration_identity.json -o GAIT
+python src/gait_analysis.py CONV --calib CONV/calibration_identity.json -o GAIT
 python public_data/validate_gaitpdb.py RAW GAIT CONV/subjects.csv VAL
 python public_data/make_figures.py RAW VAL CONV/subjects.csv FIGS
 python public_data/outlier_sensitivity.py GAIT/steps_features.csv CONV/subjects.csv VAL   # optional sensitivity check

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Unit and end-to-end tests for gait_analysis.py on SYNTHETIC signals with known events.
 
-    python -m pytest -q test_gait_analysis.py      (or: python test_gait_analysis.py)
+    python -m pytest -q tests      (or: python tests/test_gait_analysis.py)
 
 Covers the step detector (v1 and noise-aware v2) and the three defects found on public data (2026-12-06) and the core detector:
   1. find_sync_stamps must report no stamps when the recording has none
@@ -19,7 +19,8 @@ import numpy as np
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+SRC = HERE.parent / "src"
+sys.path.insert(0, str(SRC))
 import gait_analysis as ga  # noqa: E402
 
 FS = 100
@@ -135,7 +136,7 @@ def run_cli(files, events=None, extra=()):
     for name, (t, F) in files.items():
         write_csv(d / f"{name}.csv", t, F)
     (tmp / "calib.json").write_text(json.dumps(IDENTITY))
-    cmd = [sys.executable, str(HERE / "gait_analysis.py"), str(d), "--calib", str(tmp / "calib.json"),
+    cmd = [sys.executable, str(SRC / "gait_analysis.py"), str(d), "--calib", str(tmp / "calib.json"),
            "-o", str(tmp / "out")]
     if events:
         ev = tmp / "ev"

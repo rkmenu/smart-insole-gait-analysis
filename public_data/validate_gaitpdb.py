@@ -31,7 +31,8 @@ import pandas as pd
 from scipy import stats
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE.parent / "src"))
+sys.path.insert(0, str(HERE.parent / "tests"))
 import gait_analysis as ga  # noqa: E402
 import test_gait_analysis as tga  # noqa: E402  (synthetic generator with known events)
 

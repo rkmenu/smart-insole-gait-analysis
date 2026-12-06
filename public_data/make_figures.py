@@ -13,7 +13,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE.parent / "src"))
+sys.path.insert(0, str(HERE.parent / "tests"))
 sys.path.insert(0, str(HERE))
 import validate_gaitpdb as v  # noqa: E402
 
@@ -66,7 +67,8 @@ def main():
     for ax in axs:
         grid(ax)
     fig.tight_layout()
-    fig.savefig(out / "fig1_example.png", dpi=200)
+    fig.savefig(out / "fig1_example.png", dpi=600)
+    fig.savefig(out / "fig1_example.pdf")              # vector copy for the journal
     plt.close(fig)
 
     # Fig 3: noise robustness, real data (vs reference) and synthetic (vs known events)
@@ -94,7 +96,8 @@ def main():
     axs[2].set_ylim(0, 1.03)
     fig.legend(*axs[0].get_legend_handles_labels(), loc="lower center", ncol=4, fontsize=7.5)
     fig.tight_layout(rect=(0, 0.08, 1, 1))
-    fig.savefig(out / "fig3_noise.png", dpi=200)
+    fig.savefig(out / "fig3_noise.png", dpi=600)
+    fig.savefig(out / "fig3_noise.pdf")              # vector copy for the journal
     plt.close(fig)
 
     # Fig 4: stride CV per recording vs reference, with and without the stride limit
@@ -115,7 +118,8 @@ def main():
         grid(ax)
     axs[0].set_ylabel("Stride CV (%)")
     fig.tight_layout()
-    fig.savefig(out / "fig2_stride_cv.png", dpi=200)
+    fig.savefig(out / "fig2_stride_cv.png", dpi=600)
+    fig.savefig(out / "fig2_stride_cv.pdf")              # vector copy for the journal
     plt.close(fig)
 
     # Fig 5: stride-time CV and swing-time CV by study, group and condition (this software)
@@ -148,7 +152,8 @@ def main():
                            Patch(facecolor="#257de0", alpha=0.5, label="Parkinson's disease")],
                   fontsize=7.5, loc="upper right")
     fig.tight_layout()
-    fig.savefig(out / "fig4_groups.png", dpi=200)
+    fig.savefig(out / "fig4_groups.png", dpi=600)
+    fig.savefig(out / "fig4_groups.pdf")              # vector copy for the journal
     plt.close(fig)
     print("figures in", out)
 

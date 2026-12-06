@@ -6,19 +6,20 @@ features from in-shoe force signals. Written for a five-point instrumented insol
 PhysioNet gait dataset of healthy adults and people with Parkinson's disease ("Gait in Parkinson's Disease").
 It is research software, not a clinical or diagnostic tool.
 
-Version 1.1.0, archived on Zenodo: [doi:10.5281/zenodo.24883892](https://doi.org/10.5281/zenodo.24883892). License: MIT. Python 3, depends on NumPy, pandas, Matplotlib (SciPy for the validation script).
+Version 1.2.0 (adds an optional outlier-stride filter and a head-to-head comparison with PIN2GPI). The previous
+release, 1.1.0, is archived on Zenodo: [doi:10.5281/zenodo.24883892](https://doi.org/10.5281/zenodo.24883892). License: MIT. Python 3, depends on NumPy, pandas, Matplotlib (SciPy for the validation script).
 
 ## Install and test
 
 ```
 pip install -r requirements.txt
-python test_gait_analysis.py        # or: python -m pytest -q test_gait_analysis.py   (10 tests)
+python test_gait_analysis.py        # or: python -m pytest -q test_gait_analysis.py   (12 tests)
 ```
 
 ## Use
 
 ```
-python gait_analysis.py DATA_DIR --calib calibration.json -o OUT_DIR [--detector v2|v1] [--events-dir REF_DIR]
+python gait_analysis.py DATA_DIR --calib calibration.json -o OUT_DIR [--detector v2|v1] [--outlier-mad K] [--events-dir REF_DIR]
 ```
 
 `DATA_DIR` holds one CSV per recording, named `<participant>_<condition>.csv` (for example `P01_normal.csv`,
@@ -43,6 +44,10 @@ stance / swing CV, valid and excluded stride counts), `samples_labelled/` (per-s
 Main rules: 30 ms moving average of the summed load; hysteresis thresholds set from the recording's noise
 floor (detector v2; v1 = fixed 8 % / 4 % of the 95th percentile); contacts and gaps shorter than 80 ms removed;
 stance 0.25-2.0 s; strides longer than min(2.5 s, 1.5 x median) excluded from means and CVs.
+Optional (`--outlier-mad K`, off by default): strides outside median +/- K x 1.4826 x MAD of the recording are
+also removed, for example turns or speed changes in corridor walks; `steps_features.csv` then has a
+`stride_outlier` column and `participant_summary.csv` a `n_strides_outlier` count. On the public data below,
+K = 3 removes 7.5 % of valid strides.
 
 ## Reproduce the validation on public data
 
@@ -56,12 +61,22 @@ python gait_analysis.py CONV --calib CONV/calibration_identity.json -o GAIT
 python public_data/validate_gaitpdb.py RAW GAIT CONV/subjects.csv VAL
 python public_data/make_figures.py RAW VAL CONV/subjects.csv FIGS
 python public_data/outlier_sensitivity.py GAIT/steps_features.csv CONV/subjects.csv VAL   # optional sensitivity check
+python public_data/compare_pin2gpi.py RAW GAIT CONV/subjects.csv P2G                       # optional head-to-head
 ```
 
 About one minute after download. The results of our run are in `public_data/gaitpdb_validation/`
 (192 recordings, 165 participants, 19,047 stance phases). The dataset has vertical force only, so shear
 features are zero there, and its eight sensors per foot are reduced to the insole's five positions.
 
+### Head-to-head with PIN2GPI
+
+`public_data/pin2gpi_port.py` re-implements, in Python, the steps of PIN2GPI (Ghislieri et al. 2025,
+J NeuroEng Rehabil 22:161, doi:10.1186/s12984-025-01683-z; MATLAB code at github.com/Biolab-PoliTO/PIN2GPI)
+from its published description and code, for comparison only. No PIN2GPI code is copied (its repository has
+no licence file). `compare_pin2gpi.py` runs both tools on the same recordings against the same reference;
+results are in `public_data/pin2gpi_comparison/`. PIN2GPI marks events at the steepest loading and unloading,
+a different definition from a force threshold, so part of its timing offset is by design.
+
 ## Cite
 
-See `CITATION.cff`. Cite version 1.1.0 as: Ra J. smart-insole-gait-analysis: gait events and stride variability from in-shoe vertical force sensors, version 1.1.0. Zenodo; 2026. https://doi.org/10.5281/zenodo.24883892. A paper describing the software and its validation is in preparation.
+See `CITATION.cff`. Version 1.1.0 can be cited as: Ra J. smart-insole-gait-analysis: gait events and stride variability from in-shoe vertical force sensors, version 1.1.0. Zenodo; 2026. https://doi.org/10.5281/zenodo.24883892. A paper describing the software and its validation is in preparation.

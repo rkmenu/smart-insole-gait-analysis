@@ -7,6 +7,7 @@ Covers the step detector (v1 and noise-aware v2) and the three defects found on 
   1. find_sync_stamps must report no stamps when the recording has none
   2. reliability.csv must have a header (readable by pandas) when there is no retest condition
   3. a pause between steps must not produce an 11 s "stride" that inflates stride CV
+and the optional outlier-stride filter (--outlier-mad, v1.2.0).
 """
 import json
 import subprocess
@@ -127,7 +128,7 @@ def test_stride_limit_rule():
 
 
 # ---------- 2. reliability.csv, end to end ----------
-def run_cli(files, events=None):
+def run_cli(files, events=None, extra=()):
     tmp = Path(tempfile.mkdtemp())
     d = tmp / "data"
     d.mkdir()
@@ -143,6 +144,7 @@ def run_cli(files, events=None):
             rows = [("HS", x) for x in hs] + [("TO", x) for x in to]
             pd.DataFrame(rows, columns=["event", "time_s"]).to_csv(ev / f"{name}_events.csv", index=False)
         cmd += ["--events-dir", str(ev)]
+    cmd += list(extra)
     subprocess.run(cmd, check=True, capture_output=True)
     return tmp / "out"
 
@@ -178,6 +180,29 @@ def test_reliability_with_retest():
     out = run_cli(files)
     rel = pd.read_csv(out / "reliability.csv").set_index("measure")
     assert rel.loc["stride_s", "n"] == 4 and rel.loc["stride_s", "ICC_3_1"] > 0.9
+
+
+# ---------- optional outlier-stride filter (v1.2.0) ----------
+def test_outlier_rule_unit():
+    s = np.array([1.0, 1.02, 0.98, 1.01, 0.99, 1.4, np.nan])
+    flag = ga.flag_stride_outliers(s, 3.0)
+    assert flag.tolist() == [False] * 5 + [True, False], flag
+    assert not ga.flag_stride_outliers(s, None).any()                    # off by default
+    assert not ga.flag_stride_outliers(np.ones(6), 3.0).any()            # MAD = 0: keep all
+
+
+def test_turn_like_stride_removed_only_when_asked():
+    # a 0.35 s hesitation makes one ~1.45 s stride: under the 1.5 x median limit, so stride_ok stays True
+    t, F, _, _ = synth_walk(pauses=[(25.0, 0.35)], seed=6)
+    off = pd.read_csv(run_cli({"P01_normal": (t, F)}) / "steps_features.csv")
+    assert "stride_outlier" not in off.columns and off.stride_s.max() > 1.35
+    out = run_cli({"P01_normal": (t, F)}, extra=["--outlier-mad", "3"])
+    on = pd.read_csv(out / "steps_features.csv")
+    assert on.stride_outlier.sum() >= 1 and on.stride_s.max() < 1.3, on.stride_s.max()
+    assert (on.stride_ok == off.stride_ok).all()                         # length rule unchanged
+    summ = pd.read_csv(out / "participant_summary.csv")
+    assert summ.loc[0, "n_strides_outlier"] == on.stride_outlier.sum()
+    assert summ.loc[0, "n_strides"] == off.stride_s.count() - on.stride_outlier.sum()
 
 
 if __name__ == "__main__":

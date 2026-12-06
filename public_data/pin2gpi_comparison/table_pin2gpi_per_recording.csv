@@ -1,0 +1,6 @@
+method,recordings,recall_median,precision_median,n_recall_below_0p9,n_recall_below_0p5
+OURS,192,1,1,1,0
+P2G-5,192,0.973,0.9873,47,11
+P2G-5+cycle,192,0.9721,0.9895,47,11
+P2G-8,192,0.9736,0.8923,33,6
+P2G-8+cycle,192,0.9736,0.9741,34,6

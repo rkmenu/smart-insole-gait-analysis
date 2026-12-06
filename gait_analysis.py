@@ -4,6 +4,10 @@ Smart Insole v1 - pilot study gait analysis.
 
 Usage:
     python gait_analysis.py DATA_DIR --calib calibration.json [-o OUT_DIR] [--events-dir REF_DIR]
+                            [--detector v1|v2] [--outlier-mad K]
+
+--outlier-mad K (off by default) also removes strides outside median +/- K*1.4826*MAD of the recording,
+e.g. turns or speed changes; steps_features.csv then has a stride_outlier column.
 
 DATA_DIR holds viewer recordings named  P01_normal.csv, P01_slow.csv, P01_fast.csv,
 P01_wedgeL.csv, P01_wedgeM.csv, P01_retest.csv, P01_stand.csv  (participant code _ condition).
@@ -219,6 +223,31 @@ def stride_limit(raw_strides):
     return min(MAX_STRIDE_S, MAX_STRIDE_REL * np.median(ok)) if len(ok) else MAX_STRIDE_S
 
 
+def flag_stride_outliers(stride_s, k):
+    """Optional outlier rule for one recording (off by default): a valid stride is an outlier when it lies
+    outside median +/- k * 1.4826 * MAD of the recording's valid strides (e.g. a turn or a speed change
+    that is still under stride_limit()). Returns a boolean array, True = outlier; NaN strides are never flagged."""
+    s = np.asarray(stride_s, float)
+    out = np.zeros(s.size, bool)
+    v = np.isfinite(s)
+    if k is None or v.sum() < 3:
+        return out
+    med = np.median(s[v])
+    mad = 1.4826 * np.median(np.abs(s[v] - med))
+    if mad > 0:
+        out[v] = np.abs(s[v] - med) > k * mad
+    return out
+
+
+def apply_outlier_filter(feats, k):
+    """Add column stride_outlier and blank stride_s / swing_s of outlier strides (stride_ok is kept as the
+    stride_limit() result, so excluded-for-length and outlier strides are counted separately)."""
+    flag = flag_stride_outliers(feats["stride_s"].to_numpy(), k) if len(feats) else np.zeros(0, bool)
+    feats["stride_outlier"] = flag
+    feats.loc[flag, ["stride_s", "swing_s"]] = np.nan
+    return feats
+
+
 def step_features(t, Fn, Fs, steps, fs):
     """One row per stance phase. stride_s / swing_s are NaN (stride_ok = False) when the interval to the
     next heel strike exceeds stride_limit(): a pause, turn or missed step, not a real stride."""
@@ -285,6 +314,9 @@ def main():
     ap.add_argument("--events-dir")
     ap.add_argument("--detector", choices=["v1", "v2"], default=DETECTOR,
                     help="step detector: v2 (default, noise-floor aware) or v1 (original)")
+    ap.add_argument("--outlier-mad", type=float, metavar="K", default=None,
+                    help="optional: drop strides outside median +/- K*1.4826*MAD of the recording (e.g. 3); "
+                         "off by default")
     a = ap.parse_args()
     data = Path(a.data_dir)
     out = Path(a.out) if a.out else data / "gait_results"
@@ -321,6 +353,8 @@ def main():
         hi = (st[1][0] - 0.5) if st[1] else t[-1]
         steps = [(h, o) for h, o in steps if t[h] > lo and t[o] < hi]
         feats = step_features(t, Fn, Fs, steps, fs)
+        if a.outlier_mad is not None:
+            feats = apply_outlier_filter(feats, a.outlier_mad)
         feats.insert(0, "condition", cond)
         feats.insert(0, "participant", pid)
         all_steps.append(feats)
@@ -373,12 +407,14 @@ def main():
     if steps_df.empty:
         pd.DataFrame(columns=["measure", "n", "ICC_3_1"]).to_csv(out / "reliability.csv", index=False)
     else:
-        num = steps_df.select_dtypes("number").columns.drop(["step", "t_hs_s", "t_to_s", "stride_ok"], errors="ignore")
+        num = steps_df.select_dtypes("number").columns.drop(["step", "t_hs_s", "t_to_s", "stride_ok", "stride_outlier"], errors="ignore")
         summ = steps_df.groupby(["participant", "condition"])[list(num)].mean()
         summ.insert(0, "n_steps", steps_df.groupby(["participant", "condition"]).size())
         g = steps_df.groupby(["participant", "condition"])
         summ.insert(1, "n_strides", g["stride_s"].count())
         summ.insert(2, "n_strides_excluded", g["stride_ok"].apply(lambda x: int((~x.astype(bool)).sum())) - 1)
+        if "stride_outlier" in steps_df:
+            summ.insert(3, "n_strides_outlier", g["stride_outlier"].apply(lambda x: int(x.astype(bool).sum())))
         for c in ("stride_s", "stance_s", "swing_s"):          # within-recording variability, CV = 100 SD / mean
             summ[c.replace("_s", "_cv_pct")] = 100 * g[c].std() / g[c].mean()
         summ["cadence_steps_per_min"] = 120.0 / summ["stride_s"]

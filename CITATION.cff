@@ -2,8 +2,13 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "smart-insole-gait-analysis: gait events and stride variability from in-shoe vertical force sensors"
 version: 1.1.0
+doi: 10.5281/zenodo.24883892
 date-released: 2026-12-06
 license: MIT
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.24883892
+    description: "Archived release v1.1.0 (Zenodo)"
 repository-code: "https://github.com/rkmenu/smart-insole-gait-analysis"
 authors:
   - family-names: Ra

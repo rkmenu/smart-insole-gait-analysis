@@ -7,7 +7,8 @@ Covers the step detector (v1 and noise-aware v2) and the three defects found on 
   1. find_sync_stamps must report no stamps when the recording has none
   2. reliability.csv must have a header (readable by pandas) when there is no retest condition
   3. a pause between steps must not produce an 11 s "stride" that inflates stride CV
-and the optional outlier-stride filter (--outlier-mad, v1.2.0).
+the optional outlier-stride filter (--outlier-mad, v1.2.0), and detector v3, the stride-CV confidence
+interval and the quality flag (v1.3.0).
 """
 import json
 import subprocess
@@ -204,6 +205,37 @@ def test_turn_like_stride_removed_only_when_asked():
     summ = pd.read_csv(out / "participant_summary.csv")
     assert summ.loc[0, "n_strides_outlier"] == on.stride_outlier.sum()
     assert summ.loc[0, "n_strides"] == off.stride_s.count() - on.stride_outlier.sum()
+
+
+# ---------- v1.3.0: baseline drift (detector v3), uncertainty and quality flag ----------
+def test_v3_follows_baseline_drift():
+    # found on PhysioNet gaitndd: a slowly rising swing-phase baseline kept v2 "in contact" for minutes
+    t, F, hs, _ = synth_walk(dur=120.0, seed=8, noise=3.0)
+    tot = F.sum(1) + np.linspace(0, 250, len(t))
+    s2, _ = ga.detect_steps(t, tot, FS, "v2")
+    s3, _ = ga.detect_steps(t, tot, FS, "v3")
+    assert len(s2) < 0.5 * len(hs)                                      # the defect
+    assert abs(len(s3) - len(hs)) <= 1, (len(s3), len(hs))              # the fix
+    e = np.array([t[h] for h, _ in s3])
+    err = np.array([np.min(np.abs(hs - x)) for x in e])
+    assert np.median(err) < 0.03
+
+
+def test_v3_equals_v2_without_drift():
+    t, F, hs, _ = synth_walk(seed=1, noise=5.0)
+    s2, _ = ga.detect_steps(t, F.sum(1), FS, "v2")
+    s3, _ = ga.detect_steps(t, F.sum(1), FS, "v3")
+    assert len(s2) == len(s3) == len(hs)
+
+
+def test_cv_bootstrap_ci_and_quality_flag():
+    rng = np.random.default_rng(3)
+    x = rng.normal(1.1, 0.033, 200)                                     # true CV 3 %
+    lo, hi = ga.cv_block_bootstrap_ci(x)
+    assert lo < 100 * x.std(ddof=1) / x.mean() < hi and 2.4 < lo and hi < 3.6, (lo, hi)
+    assert np.isnan(ga.cv_block_bootstrap_ci(x[:15])[0])               # too few strides
+    assert ga.quality_flag(100, 5) == "ok"
+    assert ga.quality_flag(20, 0) == "low" and ga.quality_flag(100, 40) == "low"
 
 
 if __name__ == "__main__":

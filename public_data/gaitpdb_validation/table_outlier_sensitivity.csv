@@ -1,21 +1,21 @@
 comparison,measure,mean_sd_1,median_1,n1,mean_sd_2,median_2,n2,p
-Ga: Pt vs Co (usual walk),stride_cv_pct,5.33 +/- 1.37,5.17,29,6.77 +/- 2.04,6.68,18,0.0156
-Ga: Pt vs Co (usual walk),stride_cv_filtered_pct,3.26 +/- 1.45,3.02,29,2.54 +/- 0.68,2.44,18,0.0819
-Ga: Pt vs Co (usual walk),swing_cv_pct,9.78 +/- 3.48,8.86,29,8.26 +/- 2.78,8.02,18,0.118
-Ga: Pt vs Co (usual walk),swing_cv_filtered_pct,7.23 +/- 3.60,5.92,29,5.28 +/- 2.33,4.99,18,0.0528
-Ju: Pt vs Co (usual walk),stride_cv_pct,5.36 +/- 1.33,5.46,29,5.23 +/- 1.84,4.81,25,0.869
-Ju: Pt vs Co (usual walk),stride_cv_filtered_pct,2.80 +/- 1.06,2.72,29,1.97 +/- 0.56,1.98,25,0.00026
-Ju: Pt vs Co (usual walk),swing_cv_pct,8.28 +/- 3.20,7.88,29,7.27 +/- 2.03,6.77,25,0.31
-Ju: Pt vs Co (usual walk),swing_cv_filtered_pct,6.16 +/- 3.42,5.03,29,3.94 +/- 1.99,3.59,25,0.00508
-Si: Pt vs Co (usual walk),stride_cv_pct,4.86 +/- 1.66,4.77,35,3.92 +/- 1.42,3.50,29,0.0158
-Si: Pt vs Co (usual walk),stride_cv_filtered_pct,2.37 +/- 0.76,2.29,35,2.13 +/- 0.46,2.12,29,0.338
-Si: Pt vs Co (usual walk),swing_cv_pct,7.41 +/- 2.79,7.54,35,5.44 +/- 1.83,5.06,29,0.000747
-Si: Pt vs Co (usual walk),swing_cv_filtered_pct,5.02 +/- 2.11,4.46,35,3.91 +/- 1.52,3.50,29,0.00594
-Ga Pt: dual task (dualtask) vs usual (paired),stride_cv_pct,6.25 +/- 1.89,6.42,21,5.15 +/- 1.35,5.06,21,0.0502
-Ga Pt: dual task (dualtask) vs usual (paired),stride_cv_filtered_pct,3.94 +/- 1.54,3.65,21,2.94 +/- 1.27,2.92,21,0.00902
-Ga Pt: dual task (dualtask) vs usual (paired),swing_cv_pct,9.54 +/- 3.82,8.39,21,9.14 +/- 2.51,8.64,21,0.785
-Ga Pt: dual task (dualtask) vs usual (paired),swing_cv_filtered_pct,7.85 +/- 3.85,6.26,21,6.36 +/- 2.43,5.80,21,0.137
-Ga Co: dual task (dualtask) vs usual (paired),stride_cv_pct,9.37 +/- 1.61,9.02,6,7.93 +/- 2.46,8.22,6,0.312
-Ga Co: dual task (dualtask) vs usual (paired),stride_cv_filtered_pct,4.13 +/- 2.61,2.77,6,2.41 +/- 0.93,2.16,6,0.156
-Ga Co: dual task (dualtask) vs usual (paired),swing_cv_pct,10.32 +/- 2.26,9.48,6,9.07 +/- 3.10,8.96,6,0.438
-Ga Co: dual task (dualtask) vs usual (paired),swing_cv_filtered_pct,6.22 +/- 3.45,5.08,6,4.79 +/- 2.77,3.40,6,0.219
+Ga: Pt vs Co (usual walk),stride_cv_pct,5.40 +/- 1.41,5.12,29,6.77 +/- 2.04,6.66,18,0.0222
+Ga: Pt vs Co (usual walk),stride_cv_filtered_pct,3.23 +/- 1.37,3.00,29,2.55 +/- 0.61,2.58,18,0.0819
+Ga: Pt vs Co (usual walk),swing_cv_pct,9.88 +/- 3.60,8.84,29,8.26 +/- 2.80,7.99,18,0.108
+Ga: Pt vs Co (usual walk),swing_cv_filtered_pct,7.10 +/- 3.27,5.93,29,5.29 +/- 2.33,5.01,18,0.0613
+Ju: Pt vs Co (usual walk),stride_cv_pct,5.39 +/- 1.29,5.42,29,5.23 +/- 1.84,4.86,25,0.842
+Ju: Pt vs Co (usual walk),stride_cv_filtered_pct,2.78 +/- 1.07,2.77,29,1.97 +/- 0.56,1.97,25,0.000538
+Ju: Pt vs Co (usual walk),swing_cv_pct,8.37 +/- 3.38,7.75,29,7.26 +/- 2.02,6.76,25,0.327
+Ju: Pt vs Co (usual walk),swing_cv_filtered_pct,6.13 +/- 3.47,5.03,29,3.92 +/- 2.00,3.62,25,0.00663
+Si: Pt vs Co (usual walk),stride_cv_pct,4.88 +/- 1.75,4.77,35,3.92 +/- 1.41,3.52,29,0.0158
+Si: Pt vs Co (usual walk),stride_cv_filtered_pct,2.38 +/- 0.79,2.31,35,2.12 +/- 0.46,2.10,29,0.325
+Si: Pt vs Co (usual walk),swing_cv_pct,7.43 +/- 2.88,7.59,35,5.45 +/- 1.87,5.08,29,0.000677
+Si: Pt vs Co (usual walk),swing_cv_filtered_pct,5.03 +/- 2.19,4.47,35,3.90 +/- 1.54,3.50,29,0.0057
+Ga Pt: dual task (dualtask) vs usual (paired),stride_cv_pct,6.25 +/- 1.89,6.42,21,5.25 +/- 1.42,5.09,21,0.0888
+Ga Pt: dual task (dualtask) vs usual (paired),stride_cv_filtered_pct,3.93 +/- 1.55,3.66,21,2.95 +/- 1.26,2.92,21,0.0101
+Ga Pt: dual task (dualtask) vs usual (paired),swing_cv_pct,9.50 +/- 3.77,8.34,21,9.28 +/- 2.78,8.67,21,0.973
+Ga Pt: dual task (dualtask) vs usual (paired),swing_cv_filtered_pct,7.89 +/- 3.80,6.30,21,6.36 +/- 2.49,5.76,21,0.103
+Ga Co: dual task (dualtask) vs usual (paired),stride_cv_pct,9.36 +/- 1.58,9.01,6,7.93 +/- 2.46,8.22,6,0.312
+Ga Co: dual task (dualtask) vs usual (paired),stride_cv_filtered_pct,4.30 +/- 2.81,2.88,6,2.31 +/- 0.74,2.15,6,0.156
+Ga Co: dual task (dualtask) vs usual (paired),swing_cv_pct,10.05 +/- 1.79,9.43,6,9.06 +/- 3.09,8.93,6,0.438
+Ga Co: dual task (dualtask) vs usual (paired),swing_cv_filtered_pct,6.14 +/- 3.07,5.36,6,4.79 +/- 2.75,3.42,6,0.156

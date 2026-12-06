@@ -2,30 +2,36 @@
 
 A general tool for gait events, stride / stance / swing times, their variability (CV) and per-step load
 features from in-shoe force signals. Written for a five-point instrumented insole (heel, lateral midfoot,
-5th and 1st metatarsal heads, hallux); any in-shoe vertical-force recording can be used. Validated on a public
-PhysioNet gait dataset of healthy adults and people with Parkinson's disease ("Gait in Parkinson's Disease").
+5th and 1st metatarsal heads, hallux); any in-shoe vertical-force recording can be used. Validated on two public
+PhysioNet datasets: "Gait in Parkinson's Disease" (gaitpdb; 8 force sensors per foot, healthy adults and
+Parkinson's disease) and "Gait in Neurodegenerative Disease" (gaitndd; one whole-foot force sensor per foot,
+controls, Parkinson's, Huntington's and ALS, against the stride times published by the dataset's authors).
 It is research software, not a clinical or diagnostic tool.
 
-Version 1.2.0 (adds an optional outlier-stride filter and a head-to-head comparison with PIN2GPI). The previous
-release, 1.1.0, is archived on Zenodo: [doi:10.5281/zenodo.24883892](https://doi.org/10.5281/zenodo.24883892). License: MIT. Python 3, depends on NumPy, pandas, Matplotlib (SciPy for the validation script).
+Version 1.3.0: detector v3 (local noise floor, follows slow baseline drift) is the default; a 95 % confidence
+interval of stride CV and a quality flag per recording; a second validation dataset (gaitndd); `pip install`;
+automatic tests on Windows, macOS and Linux; API reference in [docs/API.md](docs/API.md). Version 1.2.0 added an
+optional outlier-stride filter and a head-to-head comparison with PIN2GPI. Release 1.1.0 is archived on Zenodo: [doi:10.5281/zenodo.24883892](https://doi.org/10.5281/zenodo.24883892). License: MIT. Python 3, depends on NumPy, pandas, Matplotlib (SciPy for the validation script).
 
 ## Repository layout
 
 `src/gait_analysis.py` the software (one command-line program); `tests/` unit and end-to-end tests on synthetic
 walks; `public_data/` conversion, validation, figure and comparison scripts for the public dataset, with our results;
-`LICENSE.txt` MIT licence; `CITATION.cff` citation metadata.
+`docs/API.md` command-line options and functions; `LICENSE.txt` MIT licence; `CITATION.cff` citation metadata;
+`pyproject.toml` package metadata; `.github/workflows/tests.yml` automatic tests.
 
 ## Install and test
 
 ```
-pip install -r requirements.txt
-python -m pytest -q tests            # or: python tests/test_gait_analysis.py   (12 tests)
+pip install ".[test]"                # installs the gait-analysis command; or: pip install -r requirements.txt
+python -m pytest -q tests            # or: python tests/test_gait_analysis.py   (15 tests)
 ```
 
 ## Use
 
 ```
-python src/gait_analysis.py DATA_DIR --calib calibration.json -o OUT_DIR [--detector v2|v1] [--outlier-mad K] [--events-dir REF_DIR]
+gait-analysis DATA_DIR --calib calibration.json -o OUT_DIR [--detector v3|v2|v1] [--outlier-mad K] [--events-dir REF_DIR]
+# without installing: python src/gait_analysis.py ...
 ```
 
 `DATA_DIR` holds one CSV per recording, named `<participant>_<condition>.csv` (for example `P01_normal.csv`,
@@ -43,17 +49,22 @@ For data that are already force in newtons, write the force as the z field and u
 (as `public_data/adapt_gaitpdb.py` does).
 
 Outputs in `OUT_DIR`: `steps_features.csv` (one row per stance phase), `participant_summary.csv` (means, stride /
-stance / swing CV, valid and excluded stride counts), `samples_labelled/` (per-sample forces and gait phase),
+stance / swing CV, valid and excluded stride counts, a 95 % confidence interval of stride CV and a quality flag), `samples_labelled/` (per-sample forces and gait phase),
 `reliability.csv` (ICC(3,1) normal vs retest), `sync_stamps.csv`, `standing_sway.csv`, `event_validity.csv`
 (when reference events are given) and figures.
 
-Main rules: 30 ms moving average of the summed load; hysteresis thresholds set from the recording's noise
-floor (detector v2; v1 = fixed 8 % / 4 % of the 95th percentile); contacts and gaps shorter than 80 ms removed;
+Main rules: 30 ms moving average of the summed load; hysteresis thresholds set from the noise floor and the
+load range (detector v3: local 5th / 95th percentiles over 10 s windows, so slow baseline drift is followed;
+v2: the same over the whole recording; v1 = fixed 8 % / 4 % of the 95th percentile); contacts and gaps shorter than 80 ms removed;
 stance 0.25-2.0 s; strides longer than min(2.5 s, 1.5 x median) excluded from means and CVs.
 Optional (`--outlier-mad K`, off by default): strides outside median +/- K x 1.4826 x MAD of the recording are
 also removed, for example turns or speed changes in corridor walks; `steps_features.csv` then has a
 `stride_outlier` column and `participant_summary.csv` a `n_strides_outlier` count. On the public data below,
-K = 3 removes 7.5 % of valid strides.
+K = 3 removes 7.6 % of valid strides.
+Uncertainty: `stride_cv_ci95_low` / `_high` is a moving-block bootstrap interval (blocks of 10 strides, 1000
+resamples) of the stride CV; it covers sampling variation only, not differences between detection methods
+(on gaitndd it contained the reference CV in 84 % of feet). `quality` is `low` when a recording has fewer than
+30 valid strides or more than 20 % excluded.
 
 ## Reproduce the validation on public data
 
@@ -71,8 +82,25 @@ python public_data/compare_pin2gpi.py RAW GAIT CONV/subjects.csv P2G            
 ```
 
 About one minute after download. The results of our run are in `public_data/gaitpdb_validation/`
-(192 recordings, 165 participants, 19,047 stance phases). The dataset has vertical force only, so shear
+(192 recordings, 165 participants, 19,053 stance phases). The dataset has vertical force only, so shear
 features are zero there, and its eight sensors per foot are reduced to the insole's five positions.
+
+### Second dataset: Gait in Neurodegenerative Disease
+
+PhysioNet "Gait in Neurodegenerative Disease" 1.0.0 (physionet.org/content/gaitndd/1.0.0/; not redistributed
+here, see its page for the licence): 64 recordings of 5 min hallway walking, 300 Hz, one force-sensitive resistor under each foot.
+The reference is the stride, swing and stance table (`.ts`) the dataset's authors computed with their own
+software, so this tests agreement with an independent method, not with a force plate.
+
+```
+aws s3 sync --no-sign-request s3://physionet-open/gaitndd/1.0.0/ RAW_NDD
+pip install ".[validation]"
+python public_data/validate_gaitndd.py RAW_NDD NDD
+```
+
+Results of our run are in `public_data/gaitndd_validation/` (125 feet; three feet with more than 1 % invalid
+samples are skipped). The reference table includes strides across turns, so the same stride limit is applied to
+it (`REFTS`; `REFTS_raw` keeps every stride).
 
 ### Head-to-head with PIN2GPI
 

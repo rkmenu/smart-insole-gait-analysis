@@ -52,6 +52,7 @@ FOREFOOT = ["S3", "S4", "S5"]
 
 
 def load_recording(path):
+    """Read one viewer CSV: returns t (s) and dB [n, 5, 3] (field change in mT, baseline removed)."""
     text = Path(path).read_text().splitlines()
     base = None
     for ln in text:
@@ -83,23 +84,43 @@ def to_forces(dB, calib):
 
 
 def smooth(x, w):
+    """Centred moving average over w samples (edges padded with the edge value)."""
     if w <= 1:
         return x
     k = np.ones(w) / w
     return np.convolve(np.pad(x, (w // 2, w - 1 - w // 2), mode="edge"), k, mode="valid")
 
 
-DETECTOR = "v2"          # "v1" = original fixed-fraction hysteresis (kept for comparison)
+DETECTOR = "v3"          # default since 1.3.0; "v2" = global noise-floor thresholds (1.1-1.2), "v1" = original
 MIN_EVENT_S = 0.08       # v2: contacts and gaps shorter than this are treated as noise
 
 
+LOCAL_WIN_S = 10.0       # v3: window for the local floor / peak (baseline drift)
+
+
 def _hysteresis(sm, on, off):
+    """on / off may be scalars or per-sample arrays (v3)."""
+    on = np.broadcast_to(on, sm.shape)
+    off = np.broadcast_to(off, sm.shape)
     contact = np.zeros(len(sm), bool)
     state = False
     for i, v in enumerate(sm):
-        state = v > on if not state else v > off
+        state = v > on[i] if not state else v > off[i]
         contact[i] = state
     return contact
+
+
+def _local_percentiles(sm, fs, qs, win_s=LOCAL_WIN_S, hop_s=1.0):
+    """Percentiles of sm in a moving window (centre every hop_s), linearly interpolated to every sample.
+    Recordings shorter than the window get the global percentiles."""
+    n = len(sm)
+    w, hop = int(round(win_s * fs)), max(1, int(round(hop_s * fs)))
+    if n <= w:
+        return [np.full(n, v) for v in np.percentile(sm, qs)]
+    centres = np.arange(w // 2, n - w // 2 + hop, hop).clip(max=n - 1 - w // 2)
+    vals = np.array([np.percentile(sm[c - w // 2:c + w // 2], qs) for c in centres])
+    idx = np.arange(n)
+    return [np.interp(idx, centres, vals[:, j]) for j in range(len(qs))]
 
 
 def detect_steps(t, total, fs, detector=None):
@@ -110,7 +131,9 @@ def detect_steps(t, total, fs, detector=None):
         percentile, range = 95th - 5th percentile); the off threshold is also kept at least 3 noise SD above
         the floor (noise SD from the median absolute first difference); contacts and gaps shorter than
         MIN_EVENT_S are removed. Identical to v1 on noise-free data with a zero floor, apart from the cleaning.
-    Both keep stances of 0.25-2.0 s.
+    v3 (default): as v2, but floor and range are the 5th / 95th percentiles in a moving LOCAL_WIN_S window, so
+        the thresholds follow a drifting baseline (found on PhysioNet gaitndd). Same as v2 without drift.
+    All keep stances of 0.25-2.0 s. Returns ([(heel-strike index, toe-off index), ...], contact boolean array).
     """
     detector = detector or DETECTOR
     sm = smooth(total, max(1, int(0.03 * fs)))
@@ -118,11 +141,14 @@ def detect_steps(t, total, fs, detector=None):
         peak = np.percentile(sm, 95)
         contact = _hysteresis(sm, 0.08 * peak, 0.04 * peak)
     else:
-        floor, peak = np.percentile(sm, [5, 95])
+        if detector == "v3":                            # local floor / peak: follows baseline drift
+            floor, peak = _local_percentiles(sm, fs, [5, 95])
+        else:
+            floor, peak = np.percentile(sm, [5, 95])
         rng = peak - floor
         sd = 1.4826 * np.median(np.abs(np.diff(sm))) / np.sqrt(2)
-        off = floor + max(0.04 * rng, 3 * sd)
-        on = max(floor + 0.08 * rng, off + 0.04 * rng)
+        off = floor + np.maximum(0.04 * rng, 3 * sd)
+        on = np.maximum(floor + 0.08 * rng, off + 0.04 * rng)
         contact = _hysteresis(sm, on, off)
         n = max(1, int(round(MIN_EVENT_S * fs)))
         for val in (False, True):                       # fill short gaps, then drop short contacts
@@ -248,6 +274,39 @@ def apply_outlier_filter(feats, k):
     return feats
 
 
+MIN_STRIDES_OK = 30      # quality flag: fewer valid strides than this -> "low"
+MAX_EXCLUDED_OK = 0.20   # quality flag: more than this share of strides excluded (limit + outliers) -> "low"
+
+
+def cv_block_bootstrap_ci(x, n_boot=1000, block=10, seed=0):
+    """95 % CI of the coefficient of variation (%) of a stride series by moving-block bootstrap.
+    Blocks (default 10 strides) keep the stride-to-stride correlation of gait; NaN strides are dropped first.
+    Returns (low, high), NaN for fewer than 2 blocks of strides."""
+    x = np.asarray(x, float)
+    x = x[np.isfinite(x)]
+    n = len(x)
+    if n < 2 * block:
+        return np.nan, np.nan
+    rng = np.random.default_rng(seed)
+    starts = np.arange(n - block + 1)
+    k = int(np.ceil(n / block))
+    cvs = np.empty(n_boot)
+    for b in range(n_boot):
+        idx = (rng.choice(starts, k)[:, None] + np.arange(block)).ravel()[:n]
+        y = x[idx]
+        cvs[b] = 100 * y.std(ddof=1) / y.mean()
+    return tuple(np.percentile(cvs, [2.5, 97.5]))
+
+
+def quality_flag(n_valid, n_excluded):
+    """'ok' or 'low': low when there are fewer than MIN_STRIDES_OK valid strides or more than MAX_EXCLUDED_OK of
+    the strides were excluded. A screening aid with fixed, documented thresholds, not a validated score."""
+    tot = n_valid + n_excluded
+    if n_valid < MIN_STRIDES_OK or (tot and n_excluded / tot > MAX_EXCLUDED_OK):
+        return "low"
+    return "ok"
+
+
 def step_features(t, Fn, Fs, steps, fs):
     """One row per stance phase. stride_s / swing_s are NaN (stride_ok = False) when the interval to the
     next heel strike exceeds stride_limit(): a pause, turn or missed step, not a real stride."""
@@ -312,8 +371,9 @@ def main():
     ap.add_argument("--calib", required=True)
     ap.add_argument("-o", "--out")
     ap.add_argument("--events-dir")
-    ap.add_argument("--detector", choices=["v1", "v2"], default=DETECTOR,
-                    help="step detector: v2 (default, noise-floor aware) or v1 (original)")
+    ap.add_argument("--detector", choices=["v1", "v2", "v3"], default=DETECTOR,
+                    help="step detector: v2 (default, noise-floor aware), v3 (v2 with a local floor and peak over "
+                         "10 s windows, for baseline drift) or v1 (original)")
     ap.add_argument("--outlier-mad", type=float, metavar="K", default=None,
                     help="optional: drop strides outside median +/- K*1.4826*MAD of the recording (e.g. 3); "
                          "off by default")
@@ -418,6 +478,12 @@ def main():
         for c in ("stride_s", "stance_s", "swing_s"):          # within-recording variability, CV = 100 SD / mean
             summ[c.replace("_s", "_cv_pct")] = 100 * g[c].std() / g[c].mean()
         summ["cadence_steps_per_min"] = 120.0 / summ["stride_s"]
+        ci = g["stride_s"].apply(lambda x: cv_block_bootstrap_ci(x.to_numpy()))
+        summ["stride_cv_ci95_low"] = [c[0] for c in ci]
+        summ["stride_cv_ci95_high"] = [c[1] for c in ci]
+        n_out = summ["n_strides_outlier"] if "n_strides_outlier" in summ else 0
+        summ["quality"] = [quality_flag(nv, ne) for nv, ne in
+                           zip(summ["n_strides"], summ["n_strides_excluded"] + n_out)]
         summ.to_csv(out / "participant_summary.csv", float_format="%.4g")
 
         rel = []

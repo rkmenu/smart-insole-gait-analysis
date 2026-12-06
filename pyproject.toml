@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "smart-insole-gait-analysis"
+version = "1.3.0"
+description = "Gait events and stride variability from in-shoe force sensors"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE.txt"]
+authors = [{ name = "Ra Jitae" }]
+requires-python = ">=3.9"
+dependencies = ["numpy", "pandas", "matplotlib"]
+keywords = ["gait analysis", "plantar force", "insole", "stride variability"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering",
+]
+
+[project.optional-dependencies]
+validation = ["scipy", "wfdb"]
+test = ["pytest"]
+
+[project.scripts]
+gait-analysis = "gait_analysis:main"
+
+[project.urls]
+Repository = "https://github.com/rkmenu/smart-insole-gait-analysis"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+py-modules = ["gait_analysis"]

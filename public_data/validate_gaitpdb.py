@@ -164,7 +164,7 @@ def main():
     ap.add_argument("subjects")
     ap.add_argument("out")
     ap.add_argument("--old-gait")
-    ap.add_argument("--noise", default="0,10,25,50")
+    ap.add_argument("--noise", default="0,5,10,25,50")
     a = ap.parse_args()
     raw, out = Path(a.raw), Path(a.out)
     out.mkdir(parents=True, exist_ok=True)

@@ -53,6 +53,7 @@ python public_data/adapt_gaitpdb.py RAW CONV
 python gait_analysis.py CONV --calib CONV/calibration_identity.json -o GAIT
 python public_data/validate_gaitpdb.py RAW GAIT CONV/subjects.csv VAL
 python public_data/make_figures.py RAW VAL CONV/subjects.csv FIGS
+python public_data/outlier_sensitivity.py GAIT/steps_features.csv CONV/subjects.csv VAL   # optional sensitivity check
 ```
 
 About one minute after download. The results of our run are in `public_data/gaitpdb_validation/`

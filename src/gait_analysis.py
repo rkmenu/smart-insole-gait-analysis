@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Smart Insole v1 - pilot study gait analysis.
+gait_analysis: gait events, stride / stance / swing times and their variability from in-shoe force signals.
 
 Usage:
     python gait_analysis.py DATA_DIR --calib calibration.json [-o OUT_DIR] [--events-dir REF_DIR]

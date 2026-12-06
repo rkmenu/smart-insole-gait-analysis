@@ -16,7 +16,8 @@ optional outlier-stride filter and a head-to-head comparison with PIN2GPI. Relea
 ## Repository layout
 
 `src/gait_analysis.py` the software (one command-line program); `tests/` unit and end-to-end tests on synthetic
-walks; `public_data/` conversion, validation, figure and comparison scripts for the public dataset, with our results;
+walks; `public_data/` conversion, validation, figure and comparison scripts for the public datasets, with our results
+(`public_data/first_version/` keeps version 1.0 for the comparison with it);
 `docs/API.md` command-line options and functions; `LICENSE.txt` MIT licence; `CITATION.cff` citation metadata;
 `pyproject.toml` package metadata; `.github/workflows/tests.yml` automatic tests.
 
@@ -72,16 +73,17 @@ Data: PhysioNet "Gait in Parkinson's Disease" 1.0.0, doi:10.13026/C24H3N, Open D
 License 1.0 (not redistributed here; download it from PhysioNet).
 
 ```
+pip install ".[validation]"
 aws s3 sync --no-sign-request s3://physionet-open/gaitpdb/1.0.0/ RAW --exclude "*" --include "*_01.txt" --include "*_10.txt" --include "demographics.txt"
 python public_data/adapt_gaitpdb.py RAW CONV
-python src/gait_analysis.py CONV --calib CONV/calibration_identity.json -o GAIT
-python public_data/validate_gaitpdb.py RAW GAIT CONV/subjects.csv VAL
+gait-analysis CONV --calib CONV/calibration_identity.json -o GAIT
+python public_data/validate_gaitpdb.py RAW GAIT CONV/subjects.csv VAL --old-gait public_data/first_version/gait_analysis_v1_0.py
 python public_data/make_figures.py RAW VAL CONV/subjects.csv FIGS
 python public_data/outlier_sensitivity.py GAIT/steps_features.csv CONV/subjects.csv VAL   # optional sensitivity check
 python public_data/compare_pin2gpi.py RAW GAIT CONV/subjects.csv P2G                       # optional head-to-head
 ```
 
-About one minute after download. The results of our run are in `public_data/gaitpdb_validation/`
+About two minutes after download. The results of our run are in `public_data/gaitpdb_validation/`
 (192 recordings, 165 participants, 19,053 stance phases). The dataset has vertical force only, so shear
 features are zero there, and its eight sensors per foot are reduced to the insole's five positions.
 

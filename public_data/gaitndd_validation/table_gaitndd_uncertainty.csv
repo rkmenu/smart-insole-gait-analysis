@@ -1,0 +1,4 @@
+method,n,ref_cv_inside_ci,coverage,median_ci_width,n_quality_low,median_absdiff_ok,median_absdiff_low
+v2,124,97,0.7823,2.599,4,0.1969,1.153
+v3,124,104,0.8387,2.578,3,0.1458,1.771
+v1,94,75,0.7979,3.104,20,0.2755,1.961

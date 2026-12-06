@@ -1,0 +1,22 @@
+{
+ "records": 64,
+ "feet_analysed": 125,
+ "feet_skipped_invalid_signal": [
+  {
+   "record": "als5",
+   "side": "R",
+   "nan_fraction": 0.2949555555555556
+  },
+  {
+   "record": "hunt13",
+   "side": "R",
+   "nan_fraction": 0.025011111111111112
+  },
+  {
+   "record": "park14",
+   "side": "R",
+   "nan_fraction": 0.02107777777777778
+  }
+ ],
+ "reference_strides": 29280
+}

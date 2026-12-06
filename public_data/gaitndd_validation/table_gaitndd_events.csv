@@ -1,0 +1,4 @@
+method,recordings,n_ref,n_det,matched,recall,precision,F1,F1_ci_low,F1_ci_high,bias_ms,MAE_ms,n_rec_recall_below_0p9,groups_recall_below_0p9
+v2,64,15160,13475,13384,0.8828,0.9932,0.9348,0.8992,0.965,-0.4706,6.453,14,hunt 7; park 4; als 2; control 1
+v3,64,15160,14536,14416,0.9509,0.9917,0.9709,0.9516,0.9846,-0.1004,6.276,6,hunt 4; als 1; park 1
+v1,64,15160,10570,8702,0.574,0.8233,0.6764,0.5817,0.7652,45.43,45.43,36,als 12; hunt 10; park 8; control 6

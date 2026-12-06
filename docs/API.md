@@ -1,0 +1,62 @@
+# API reference (gait_analysis 1.3.0)
+
+`src/gait_analysis.py` is one module. Use it from the command line (`gait-analysis` after `pip install .`, or
+`python src/gait_analysis.py`) or import it in Python (`import gait_analysis as ga`). Times are in seconds,
+forces in newtons, indices are sample indices into the time vector `t`.
+
+## Command line
+
+```
+gait-analysis DATA_DIR --calib calibration.json [-o OUT_DIR] [--detector v3|v2|v1] [--outlier-mad K]
+              [--events-dir REF_DIR]
+```
+
+| Option | Meaning |
+|---|---|
+| `--detector` | `v3` (default): noise-floor-aware hysteresis with a local floor and peak over 10 s windows. `v2`: the same with global thresholds (versions 1.1 and 1.2). `v1`: fixed 8 % / 4 % of the 95th percentile (version 1.0). |
+| `--outlier-mad K` | Off by default. Also drop strides outside the recording's median ± K × 1.4826 × MAD (turns, speed changes). |
+| `--events-dir` | Folder of reference events `<participant>_<condition>_events.csv` (`event,time_s`, event HS or TO) for a timing check. |
+
+Outputs are described in the README. `participant_summary.csv` has, per participant and condition, means,
+coefficients of variation (CV), valid / excluded / outlier stride counts, a 95 % confidence interval of stride
+CV (`stride_cv_ci95_low`, `stride_cv_ci95_high`) and a `quality` flag.
+
+## Functions
+
+| Function | Returns |
+|---|---|
+| `load_recording(path)` | `t`, `dB [n, 5, 3]`: one viewer CSV, field change in mT with the baseline removed |
+| `to_forces(dB, calib)` | `Fn [n, 5]` vertical force, `Fs [n, 5, 2]` shear (x lateral +, y toward toes +) |
+| `smooth(x, w)` | centred moving average over `w` samples |
+| `detect_steps(t, total, fs, detector=None)` | `steps` = list of `(heel_strike_index, toe_off_index)`, `contact` boolean array. `total` is any load signal (sum of sensors, or one whole-foot sensor). Stances of 0.25–2.0 s are kept. |
+| `find_sync_stamps(t, total, fs, window_s=15, n_stamps=3)` | `[start_times, end_times]` of the three-stamp sync pattern; empty lists when there is none |
+| `stride_limit(raw_strides)` | upper limit for one recording: min(2.5 s, 1.5 × median stride) |
+| `flag_stride_outliers(stride_s, k)` | boolean array, True = outlier (median ± k × 1.4826 × MAD); NaN strides are never flagged; `k=None` flags nothing |
+| `apply_outlier_filter(feats, k)` | the step table with a `stride_outlier` column and outlier strides blanked |
+| `step_features(t, Fn, Fs, steps, fs)` | step table: one row per stance phase with event times, stride, stance, swing, `stride_ok`, per-sensor and centre-of-pressure features |
+| `cop(F)` | centre of pressure (x, y) in normalised insole coordinates |
+| `phase_labels(Fn, contact, steps)` | per-sample label: swing, loading, midstance, pushoff |
+| `cv_block_bootstrap_ci(x, n_boot=1000, block=10, seed=0)` | 95 % CI of the CV (%) of a stride series, moving-block bootstrap (keeps stride-to-stride correlation); NaN for fewer than 20 strides |
+| `quality_flag(n_valid, n_excluded)` | `"low"` for fewer than 30 valid strides or more than 20 % excluded, else `"ok"` |
+| `icc_3_1(x, y)` | ICC(3,1) for paired arrays |
+
+## Example
+
+```python
+import numpy as np
+import gait_analysis as ga
+
+steps, contact = ga.detect_steps(t, F.sum(axis=1), fs)          # F: samples x sensors, t in s
+hs = t[[h for h, _ in steps]]
+stride = np.diff(hs)
+stride[stride > ga.stride_limit(stride)] = np.nan                # pauses
+stride[ga.flag_stride_outliers(stride, 3.0)] = np.nan            # turns (optional)
+cv = 100 * np.nanstd(stride, ddof=1) / np.nanmean(stride)
+low, high = ga.cv_block_bootstrap_ci(stride)
+```
+
+## What the confidence interval means
+
+The interval reflects sampling variation of the strides in one recording. It does not include differences
+between event detection methods: on PhysioNet gaitndd it contained the reference stride CV in 104 of 124 feet
+(84 %), not 95 % (`public_data/gaitndd_validation/table_gaitndd_uncertainty.csv`).

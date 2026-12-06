@@ -1,6 +1,6 @@
 measure,n_recordings,ICC_3_1,ICC_A_1
-stride_mean_s,192,0.978,0.977
-stance_mean_s,192,0.973,0.971
-stance_pct,192,0.901,0.893
-stride_cv_pct,192,0.553,0.550
-swing_cv_pct,192,0.493,0.491
+stride_mean_s,192,0.976,0.975
+stance_mean_s,192,0.977,0.975
+stance_pct,192,0.920,0.913
+stride_cv_pct,192,0.552,0.547
+swing_cv_pct,192,0.512,0.509

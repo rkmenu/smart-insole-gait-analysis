@@ -89,8 +89,9 @@ features are zero there, and its eight sensors per foot are reduced to the insol
 
 ### Second dataset: Gait in Neurodegenerative Disease
 
-PhysioNet "Gait in Neurodegenerative Disease" 1.0.0 (physionet.org/content/gaitndd/1.0.0/; not redistributed
-here, see its page for the licence): 64 recordings of 5 min hallway walking, 300 Hz, one force-sensitive resistor under each foot.
+PhysioNet "Gait in Neurodegenerative Disease Database" 1.0.0, doi:10.13026/C27G6C, Open Data Commons Attribution
+License 1.0 (not redistributed here): 64 recordings (16 controls, 15 Parkinson's disease, 20 Huntington's disease,
+13 ALS) of 5 min of walking at the usual pace, 300 Hz, one force-sensitive resistor under each foot.
 The reference is the stride, swing and stance table (`.ts`) the dataset's authors computed with their own
 software, so this tests agreement with an independent method, not with a force plate.
 

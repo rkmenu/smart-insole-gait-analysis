@@ -7,7 +7,7 @@ forces in newtons, indices are sample indices into the time vector `t`.
 ## Command line
 
 ```
-gait-analysis DATA_DIR --calib calibration.json [-o OUT_DIR] [--detector v3|v2|v1] [--outlier-mad K]
+gait-analysis DATA_DIR --calib calibration.json [-o OUT_DIR] [--detector v3|v2|v1] [--outlier-mad K] [--time-source host|counter]
               [--events-dir REF_DIR]
 ```
 
@@ -15,6 +15,7 @@ gait-analysis DATA_DIR --calib calibration.json [-o OUT_DIR] [--detector v3|v2|v
 |---|---|
 | `--detector` | `v3` (default): noise-floor-aware hysteresis with a local floor and peak over 10 s windows. `v2`: the same with global thresholds (versions 1.1 and 1.2). `v1`: fixed 8 % / 4 % of the 95th percentile (version 1.0). |
 | `--outlier-mad K` | Off by default. Also drop strides outside the recording's median ± K × 1.4826 × MAD (turns, speed changes). |
+| `--time-source` | `host` (default, as in 1.3.0 and earlier): sample times from the receive time `t_ms`. `counter`: from the insole firmware's sample counter; lost samples are filled by linear interpolation, steps overlapping a gap over 50 ms are dropped, and `data_quality.csv` reports both. Recommended for insole recordings. |
 | `--events-dir` | Folder of reference events `<participant>_<condition>_events.csv` (`event,time_s`, event HS or TO) for a timing check. |
 
 Outputs are described in the README. `participant_summary.csv` has, per participant and condition, means,
@@ -25,7 +26,9 @@ CV (`stride_cv_ci95_low`, `stride_cv_ci95_high`) and a `quality` flag.
 
 | Function | Returns |
 |---|---|
-| `load_recording(path)` | `t`, `dB [n, 5, 3]`: one viewer CSV, field change in mT with the baseline removed |
+| `load_recording(path, time_source=None, fs=100, return_info=False)` | `t`, `dB [n, 5, 3]`: one viewer CSV, field change in mT with the baseline removed. `time_source="counter"` takes times from the sample counter and fills lost samples; `"host"` (default) uses `t_ms`. With `return_info=True` also a dict: `time_source`, `samples`, `lost`, `restarts`, `lost_fraction`, `max_gap_ms`, `filled`, `long_gap` |
+| `drop_steps_in_long_gaps(steps, long_gap)` | steps whose stance or following swing overlaps a long counter gap removed, and how many |
+| `insole_format.*` | reference reader for the data formats: `decode_packets`, `decode_baseline`, `parse_dline`, `unwrap_counter`, `counter_report`, `sample_times`, `read_recording`, `write_recording` (docs/DATA_FORMAT.md) |
 | `to_forces(dB, calib)` | `Fn [n, 5]` vertical force, `Fs [n, 5, 2]` shear (x lateral +, y toward toes +) |
 | `smooth(x, w)` | centred moving average over `w` samples |
 | `detect_steps(t, total, fs, detector=None)` | `steps` = list of `(heel_strike_index, toe_off_index)`, `contact` boolean array. `total` is any load signal (sum of sensors, or one whole-foot sensor). Stances of 0.25–2.0 s are kept. |

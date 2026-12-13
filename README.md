@@ -8,6 +8,11 @@ Parkinson's disease) and "Gait in Neurodegenerative Disease" (gaitndd; one whole
 controls, Parkinson's, Huntington's and ALS, against the stride times published by the dataset's authors).
 It is research software, not a clinical or diagnostic tool.
 
+Unreleased (1.4.0.dev0): `--time-source counter` takes sample times from the insole firmware's sample counter
+instead of the receive time, fills lost samples and reports them in `data_quality.csv`; the recording format is
+written down in [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md) with a reference reader `src/insole_format.py`. The
+default is unchanged, so 1.3.0 results reproduce exactly (checked on the full gaitpdb run).
+
 Version 1.3.0: detector v3 (local noise floor, follows slow baseline drift) is the default; a 95 % confidence
 interval of stride CV and a quality flag per recording; a second validation dataset (gaitndd); `pip install`;
 automatic tests on Windows, macOS and Linux; API reference in [docs/API.md](docs/API.md). Version 1.2.0 added an
@@ -25,19 +30,23 @@ walks; `public_data/` conversion, validation, figure and comparison scripts for 
 
 ```
 pip install ".[test]"                # installs the gait-analysis command; or: pip install -r requirements.txt
-python -m pytest -q tests            # or: python tests/test_gait_analysis.py   (15 tests)
+python -m pytest -q tests            # 24 tests
 ```
 
 ## Use
 
 ```
 gait-analysis DATA_DIR --calib calibration.json -o OUT_DIR [--detector v3|v2|v1] [--outlier-mad K] [--events-dir REF_DIR]
+              [--time-source host|counter]
 # without installing: python src/gait_analysis.py ...
 ```
 
 `DATA_DIR` holds one CSV per recording, named `<participant>_<condition>.csv` (for example `P01_normal.csv`,
 `P01_retest.csv`, `P01_stand.csv`). Each file has optional `#` comment lines, an optional
-`# baseline_mT,<15 values>` line, then a header `t_ms,counter,S1_x_mT,S1_y_mT,S1_z_mT,...,S5_z_mT`.
+`# baseline_mT,<15 values>` line, then a header `t_ms,counter,S1_x_mT,S1_y_mT,S1_z_mT,...,S5_z_mT`
+(full description: [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md)). For recordings from the insole, use
+`--time-source counter`: the counter is the sensor's own 100 Hz clock, while `t_ms` is when the laptop received
+each Bluetooth packet and jitters by several ms.
 
 `calibration.json` converts each sensor's field change to force:
 
@@ -51,7 +60,8 @@ For data that are already force in newtons, write the force as the z field and u
 
 Outputs in `OUT_DIR`: `steps_features.csv` (one row per stance phase), `participant_summary.csv` (means, stride /
 stance / swing CV, valid and excluded stride counts, a 95 % confidence interval of stride CV and a quality flag), `samples_labelled/` (per-sample forces and gait phase),
-`reliability.csv` (ICC(3,1) normal vs retest), `sync_stamps.csv`, `standing_sway.csv`, `event_validity.csv`
+`reliability.csv` (ICC(3,1) normal vs retest), `sync_stamps.csv`, `data_quality.csv` (time source, lost samples,
+longest gap, steps dropped because they overlap a gap over 50 ms), `standing_sway.csv`, `event_validity.csv`
 (when reference events are given) and figures.
 
 Main rules: 30 ms moving average of the summed load; hysteresis thresholds set from the noise floor and the

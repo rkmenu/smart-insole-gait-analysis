@@ -86,6 +86,9 @@ t_ms,counter,S1_x_mT,S1_y_mT,S1_z_mT, … ,S5_z_mT
 # sync_mark 1 at t_ms=15320          (dashboard only, when Sync is pressed)
 ```
 
+- `# baseline_mT`: the baseline the page was using when the recording stopped. Over Bluetooth this is
+  the insole's BASELINE characteristic; over USB it is the first sample after connecting (taken as a
+  provisional tare), so connect USB with the foot off.
 - `t_ms`: host receive time since recording start, integer ms.
 - `counter`: from the packet or D-line (the dashboard's demo writes its own count).
 - Values in mT with 2 decimals. Any line starting `#` is a comment; readers skip it.

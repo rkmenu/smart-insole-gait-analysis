@@ -140,13 +140,22 @@ def to_forces(dB, calib):
     Fn = np.zeros((n, 5))
     Fs = np.zeros((n, 5, 2))
     for i, s in enumerate(SENSORS):
-        mag = np.linalg.norm(dB[:, i, :], axis=1)
         c = calib["normal"].get(s)
+        xy = dB[:, i, :2]
         if c:
-            Fn[:, i] = np.maximum(c["a"] * mag + c["b"] * mag ** 2, 0)
+            if "a_z" in c:
+                # z-based calibration (analyze_bench, 2026-12-17 on): vertical force from |dBz| only, so
+                # sideways magnet movement under shear does not read as extra vertical force
+                mag, a, b = np.abs(dB[:, i, 2]), c["a_z"], c["b_z"]
+            else:
+                mag, a, b = np.linalg.norm(dB[:, i, :], axis=1), c["a"], c["b"]
+            Fn[:, i] = np.maximum(a * mag + b * mag ** 2, 0)
+            if "xy_per_z" in c:
+                # the part of dBx / dBy that vertical compression alone causes (measured on the bench)
+                xy = xy - np.outer(dB[:, i, 2], np.asarray(c["xy_per_z"], float))
         K = calib.get("shear", {}).get(s)
         if K:
-            Fs[:, i, :] = dB[:, i, :2] @ np.array(K["K"])
+            Fs[:, i, :] = xy @ np.array(K["K"])
     return Fn, Fs
 
 

@@ -55,6 +55,13 @@ each Bluetooth packet and jitters by several ms.
  "shear":  {"S1": {"K": [[1, 0], [0, 1]]}, ...}}        # shear (ml, ap) = dB_xy @ K
 ```
 
+A sensor entry may instead carry the z-based keys that the bench analysis writes (`a_z`, `b_z`, `xy_per_z`).
+Then vertical force uses only the z change, `F = a_z|dBz| + b_z|dBz|^2`, and `xy_per_z` (the x and y change per mT
+of z that pure compression causes, measured on the bench) is removed before the shear matrix is applied:
+`shear = (dB_xy - dBz * xy_per_z) @ K`. Files with only `a` and `b` behave as before. On synthetic data this stops
+shear from leaking into vertical force and vertical load from reading as shear; the size of the real effect is
+not known until the bench measures it.
+
 For data that are already force in newtons, write the force as the z field and use an identity calibration
 (as `public_data/adapt_gaitpdb.py` does).
 

@@ -32,9 +32,23 @@ def test_packet_decode_round_trip():
 
 def test_dline_parsing():
     assert fmt.parse_dline("# Sensor S1: OK") is None
-    c, v, sat = fmt.parse_dline("D,65537," + ",".join(["1.00"] * 15) + ",SAT")
-    assert c == 1 and v == [1.0] * 15 and sat
+    c, v, sat = fmt.parse_dline("D,65535," + ",".join(["1.00"] * 15) + ",SAT")
+    assert c == 65535 and v == [1.0] * 15 and sat
+    c, v, sat = fmt.parse_dline("D,7,-0.00,123.45," + ",".join(["0.01"] * 13))
+    assert c == 7 and v[:2] == [0.0, 123.45] and not sat
     assert fmt.parse_dline("D,12,1.0,2.0") is None
+
+
+def test_dline_parsing_rejects_broken_lines():
+    v15 = ",".join(["1.00"] * 15)
+    v14 = ",".join(["1.00"] * 14)
+    for bad in ["D,65537," + v15,                       # counter past uint16
+                "D,12," + v14 + ",1.0D,13," + v15,      # line cut, next one ran into it
+                "D,12," + v15 + ",1.00",                # extra field that is not SAT
+                "D,12,nan," + v14, "D,12,inf," + v14,
+                "D,12,1.5," + v14,                      # one decimal: tail lost
+                "D,12,," + v14, "D,-1," + v15, "D,1e3," + v15]:
+        assert fmt.parse_dline(bad) is None, bad
 
 
 def test_counter_unwrap_gaps_and_restart():

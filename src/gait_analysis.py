@@ -40,6 +40,8 @@ The sum of the five sensor forces is a load index, not total ground reaction for
 import argparse
 import json
 import re
+import sys
+import warnings
 from io import StringIO
 from pathlib import Path
 
@@ -139,6 +141,16 @@ def to_forces(dB, calib):
     n = dB.shape[0]
     Fn = np.zeros((n, 5))
     Fs = np.zeros((n, 5, 2))
+    # A sensor left out of the calibration gives 0 N. That is right for a deliberate identity or
+    # all-missing file, but if only some sensors are calibrated (a bench file was skipped), the zeros
+    # would silently bias CoP, the lateral index and that sensor's features, so say so.
+    has_n = [bool(calib.get("normal", {}).get(s)) for s in SENSORS]
+    has_s = [bool(calib.get("shear", {}).get(s)) for s in SENSORS]
+    for kind, has in (("vertical", has_n), ("shear", has_s)):
+        if any(has) and not all(has):
+            missing = [s for s, h in zip(SENSORS, has) if not h]
+            warnings.warn(f"calibration has no {kind} entry for {', '.join(missing)}: "
+                          f"those sensors read 0 N {kind} force", stacklevel=2)
     for i, s in enumerate(SENSORS):
         c = calib["normal"].get(s)
         xy = dB[:, i, :2]
@@ -482,6 +494,11 @@ def main():
         if cond == "stand":
             cx, cy = cop(Fn)
             ok = np.isfinite(cx) & (total > 0.2 * np.median(total))
+            if not ok.any():           # all-zero or unloaded stand file: report NaN instead of stopping the batch
+                print(f"warning: {f.name}: no loaded samples, standing sway left empty", file=sys.stderr)
+                sway.append({"participant": pid, "cop_ml_range": np.nan, "cop_ap_range": np.nan,
+                             "cop_path_per_s": np.nan, "heel_share_pct": np.nan})
+                continue
             sway.append({"participant": pid, "cop_ml_range": np.ptp(cx[ok]), "cop_ap_range": np.ptp(cy[ok]),
                          "cop_path_per_s": np.sum(np.hypot(np.diff(cx[ok]), np.diff(cy[ok]))) / (t[-1] - t[0]),
                          "heel_share_pct": 100 * Fn[ok, 0].sum() / total[ok].sum()})

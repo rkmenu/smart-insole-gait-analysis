@@ -66,6 +66,10 @@ is missing or has failed streams 0, 0, 0.
 
 - `D,<counter>,<15 values in mT with 2 decimals>[,SAT]` one line per sample.
   `SAT` is appended when any axis of any sensor is within 2 % of full scale.
+  Readers accept a D-line only if it has exactly 17 fields (18 with a final `SAT`), the counter is
+  0..65535 and every value matches `-?digits.dd`. Anything else (a line cut short or two lines run
+  together) is dropped and counted, never read as a number. The firmware writes a line only when
+  the USB buffer has room for all of it.
 - Lines starting `#` are status and are ignored by readers.
 - Commands, one character: `b` capture baseline, `s` status, `q` stop D-lines, `g` resume.
 

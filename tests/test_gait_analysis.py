@@ -259,6 +259,34 @@ def test_to_forces_z_calibration_and_coupling():
     assert np.all(Fn_n[:, 1:] == 0) and np.all(Fs_n[:, 1:] == 0)            # uncalibrated sensors stay zero
 
 
+
+def test_partial_calibration_warns_full_or_identity_does_not():
+    """A bench file skipped for one sensor must not silently become 0 N for that sensor."""
+    import warnings
+    dB = np.ones((3, 5, 3))
+    partial = {"normal": {s: {"a": 1.0, "b": 0.0} for s in ga.SENSORS if s != "S3"},
+               "shear": {"S1": {"K": [[1.0, 0.0], [0.0, 1.0]]}}}
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        ga.to_forces(dB, partial)
+    msgs = [str(x.message) for x in w]
+    assert any("vertical" in m and "S3" in m for m in msgs), msgs
+    assert any("shear" in m and "S2" in m for m in msgs), msgs
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")                 # identity (as for gaitpdb) and empty: no warning
+        ga.to_forces(dB, IDENTITY)
+        ga.to_forces(dB, {"normal": {}, "shear": {}})
+
+
+def test_empty_stand_file_does_not_stop_the_batch():
+    t, F, _, _ = synth_walk(stamps=True, seed=6)
+    ts = np.arange(0, 20, 1 / FS)
+    out = run_cli({"P01_normal": (t, F), "P01_stand": (ts, np.zeros((ts.size, 5)))})
+    sway = pd.read_csv(out / "standing_sway.csv")
+    assert len(sway) == 1 and sway.drop(columns="participant").isna().all(axis=None)
+    assert (out / "participant_summary.csv").exists()
+
+
 if __name__ == "__main__":
     fails = 0
     for name, fn in list(globals().items()):

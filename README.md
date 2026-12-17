@@ -30,7 +30,7 @@ walks; `public_data/` conversion, validation, figure and comparison scripts for 
 
 ```
 pip install ".[test]"                # installs the gait-analysis command; or: pip install -r requirements.txt
-python -m pytest -q tests            # 24 tests
+python -m pytest -q tests            # 28 tests
 ```
 
 ## Use

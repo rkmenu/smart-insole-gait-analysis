@@ -10,6 +10,7 @@ change the other and bump FORMAT_VERSION.
 """
 from __future__ import annotations
 
+import re
 import struct
 from pathlib import Path
 
@@ -45,20 +46,32 @@ def decode_baseline(buf: bytes):
     return np.array(struct.unpack("<15h", buf), float) * LSB_MT
 
 
+_DVAL = re.compile(r"-?\d+\.\d\d")
+_DCNT = re.compile(r"\d{1,5}")
+
+
 def parse_dline(line: str):
-    """One USB serial line -> (counter, [15] mT, sat) or None for status ('#') and other lines."""
+    """One USB serial line -> (counter, [15] mT, sat) or None for status ('#') and other lines.
+
+    Strict on purpose: exactly 17 fields, or 18 with a final "SAT"; the counter is 0..65535 and every
+    value has exactly two decimals, as the firmware prints them. A line cut short or two lines run
+    together by a full USB buffer is therefore rejected instead of read as a wrong number.
+    """
     line = line.strip()
     if not line.startswith("D,"):
         return None
     f = line.split(",")
-    if len(f) < 17:
+    if len(f) == 18 and f[17] == "SAT":
+        sat = True
+    elif len(f) == 17:
+        sat = False
+    else:
         return None
-    try:
-        vals = [float(v) for v in f[2:17]]
-        cnt = int(f[1]) % COUNTER_MOD
-    except ValueError:
+    if not _DCNT.fullmatch(f[1]) or int(f[1]) >= COUNTER_MOD:
         return None
-    return cnt, vals, len(f) > 17 and f[17] == "SAT"
+    if not all(_DVAL.fullmatch(v) for v in f[2:17]):
+        return None
+    return int(f[1]), [float(v) for v in f[2:17]], sat
 
 
 def unwrap_counter(counter):

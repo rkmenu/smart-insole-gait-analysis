@@ -4,7 +4,10 @@ gait_analysis: gait events, stride / stance / swing times and their variability 
 
 Usage:
     python gait_analysis.py DATA_DIR --calib calibration.json [-o OUT_DIR] [--events-dir REF_DIR]
-                            [--detector v1|v2] [--outlier-mad K]
+                            [--detector v1|v2|v3] [--outlier-mad K] [--time-source host|counter]
+
+--time-source counter (recommended for insole recordings) takes sample times from the firmware's
+counter instead of the receive time; see docs/DATA_FORMAT.md.
 
 --outlier-mad K (off by default) also removes strides outside median +/- K*1.4826*MAD of the recording,
 e.g. turns or speed changes; steps_features.csv then has a stride_outlier column.
@@ -25,6 +28,8 @@ Outputs in OUT_DIR (default DATA_DIR/gait_results):
     reliability.csv        ICC(3,1) normal vs retest for the main measures
     standing_sway.csv      centre-of-pressure sway in quiet standing
     sync_stamps.csv        detected stamp times at the start/end of each walking file
+    data_quality.csv       per walking file: time source, samples, lost samples (counter gaps), restarts,
+                           longest gap, steps dropped because they overlap a gap > 50 ms
     event_validity.csv     (if reference events given) timing error of heel strike / toe-off
     fig_*.png
 
@@ -44,6 +49,14 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+try:
+    import insole_format                     # installed alongside (pip) or on the path (src/)
+except ImportError:                          # pragma: no cover - running a copied file on its own
+    import importlib.util as _ilu
+    _spec = _ilu.spec_from_file_location("insole_format", Path(__file__).with_name("insole_format.py"))
+    insole_format = _ilu.module_from_spec(_spec)
+    _spec.loader.exec_module(insole_format)
+
 SENSORS = ["S1", "S2", "S3", "S4", "S5"]
 # sensor positions on a right insole, normalised: x = medial(0) -> lateral(1), y = heel(0) -> toe(1)
 POS = {"S1": (0.50, 0.12), "S2": (0.72, 0.42), "S3": (0.76, 0.66), "S4": (0.30, 0.68), "S5": (0.26, 0.90)}
@@ -51,20 +64,74 @@ HEEL, LATERAL, MEDIAL_FF = ["S1"], ["S2", "S3"], ["S4", "S5"]
 FOREFOOT = ["S3", "S4", "S5"]
 
 
-def load_recording(path):
-    """Read one viewer CSV: returns t (s) and dB [n, 5, 3] (field change in mT, baseline removed)."""
+TIME_SOURCE = "host"       # default, as in all earlier versions, so published results reproduce exactly;
+                           # use "counter" for insole recordings (docs/DATA_FORMAT.md)
+SAMPLE_HZ = 100.0          # firmware sample rate; the counter numbers 1/SAMPLE_HZ slots
+MAX_FILL_SLOTS = 5         # lost-sample gaps up to this many slots are filled; longer ones mark steps unusable
+
+
+def load_recording(path, time_source=None, fs=SAMPLE_HZ, return_info=False):
+    """Read one viewer CSV: returns t (s) and dB [n, 5, 3] (field change in mT, baseline removed).
+
+    time_source "counter" (recommended for insole recordings): times come from the firmware's sample counter, the sensor's own
+    clock (docs/DATA_FORMAT.md). Lost samples (counter gaps) are filled by linear interpolation so the
+    signal stays evenly sampled; info["filled"] marks them and info["long_gap"] marks gaps longer than
+    MAX_FILL_SLOTS. Falls back to "host" when the file has no usable counter column.
+    time_source "host" (default, the only behaviour before 1.4.0): times are the receive times t_ms written
+    by the viewer, which carry BLE batching jitter of a few ms. Kept as the default so that results
+    published with earlier versions reproduce exactly.
+    With return_info=True a third value is returned: a dict with time_source, samples, lost, restarts,
+    lost_fraction, max_gap_ms, filled [n] bool, long_gap [n] bool.
+    """
+    time_source = time_source or TIME_SOURCE
     text = Path(path).read_text().splitlines()
     base = None
     for ln in text:
         if ln.startswith("# baseline_mT,"):
-            base = np.array([float(v) for v in ln.split(",")[1:]]).reshape(5, 3)
+            base = np.array([float(v) for v in ln.split(",")[1:16]]).reshape(5, 3)
     rows = [ln for ln in text if ln and not ln.startswith("#")]
     df = pd.read_csv(StringIO("\n".join(rows)))
     t = df["t_ms"].to_numpy(float) / 1000.0
     B = df[[f"{s}_{a}_mT" for s in SENSORS for a in "xyz"]].to_numpy(float).reshape(-1, 5, 3)
     if base is None:
         base = np.median(B[: max(10, len(B) // 50)], axis=0)
-    return t, B - base
+    n = len(t)
+    info = {"time_source": "host", "samples": n, "lost": 0, "restarts": 0, "lost_fraction": 0.0,
+            "max_gap_ms": 0.0, "filled": np.zeros(n, bool), "long_gap": np.zeros(n, bool)}
+    cnt = df["counter"] if "counter" in df else None
+    if time_source == "counter" and cnt is not None and cnt.notna().all() and n > 1:
+        rep = insole_format.counter_report(cnt.to_numpy(np.int64))
+        slot = insole_format.unwrap_counter(cnt.to_numpy(np.int64))
+        info.update(rep, time_source="counter")
+        step = np.diff(slot)
+        info["max_gap_ms"] = float((step.max() - 1) * 1000.0 / fs) if step.size else 0.0
+        if rep["lost"]:
+            full = np.arange(slot[0], slot[-1] + 1)
+            Bf = np.empty((full.size, 5, 3))
+            for k in range(15):
+                Bf[:, k // 3, k % 3] = np.interp(full, slot, B[:, k // 3, k % 3])
+            filled = ~np.isin(full, slot)
+            long_gap = np.zeros(full.size, bool)
+            for i in np.flatnonzero(step - 1 > MAX_FILL_SLOTS):
+                long_gap[(full > slot[i]) & (full < slot[i + 1])] = True
+            B, slot = Bf, full
+            info["filled"], info["long_gap"] = filled, long_gap
+        t = t[0] + slot / fs        # same start as the host clock, so sync stamps and reference events line up
+    out = (t, B - base)
+    return out + (info,) if return_info else out
+
+
+def drop_steps_in_long_gaps(steps, long_gap):
+    """Remove (hs, to) steps whose stance or following swing overlaps samples of a long counter gap."""
+    if not long_gap.any():
+        return steps, 0
+    bad = np.concatenate([[0], np.cumsum(long_gap)])     # bad[j] - bad[i] = gap samples in [i, j)
+    keep = []
+    for k, (h, o) in enumerate(steps):
+        end = steps[k + 1][0] if k + 1 < len(steps) else o + 1
+        if bad[min(end, len(long_gap))] - bad[h] == 0:
+            keep.append((h, o))
+    return keep, len(steps) - len(keep)
 
 
 def to_forces(dB, calib):
@@ -73,13 +140,22 @@ def to_forces(dB, calib):
     Fn = np.zeros((n, 5))
     Fs = np.zeros((n, 5, 2))
     for i, s in enumerate(SENSORS):
-        mag = np.linalg.norm(dB[:, i, :], axis=1)
         c = calib["normal"].get(s)
+        xy = dB[:, i, :2]
         if c:
-            Fn[:, i] = np.maximum(c["a"] * mag + c["b"] * mag ** 2, 0)
+            if "a_z" in c:
+                # z-based calibration (analyze_bench, 2026-12-17 on): vertical force from |dBz| only, so
+                # sideways magnet movement under shear does not read as extra vertical force
+                mag, a, b = np.abs(dB[:, i, 2]), c["a_z"], c["b_z"]
+            else:
+                mag, a, b = np.linalg.norm(dB[:, i, :], axis=1), c["a"], c["b"]
+            Fn[:, i] = np.maximum(a * mag + b * mag ** 2, 0)
+            if "xy_per_z" in c:
+                # the part of dBx / dBy that vertical compression alone causes (measured on the bench)
+                xy = xy - np.outer(dB[:, i, 2], np.asarray(c["xy_per_z"], float))
         K = calib.get("shear", {}).get(s)
         if K:
-            Fs[:, i, :] = dB[:, i, :2] @ np.array(K["K"])
+            Fs[:, i, :] = xy @ np.array(K["K"])
     return Fn, Fs
 
 
@@ -377,21 +453,29 @@ def main():
     ap.add_argument("--outlier-mad", type=float, metavar="K", default=None,
                     help="optional: drop strides outside median +/- K*1.4826*MAD of the recording (e.g. 3); "
                          "off by default")
+    ap.add_argument("--time-source", choices=["counter", "host"], default=TIME_SOURCE,
+                    help="host (default, as before 1.4.0): sample times from the receive time t_ms; counter "
+                         "(recommended for insole recordings): from the firmware's sample counter, lost samples "
+                         "filled and reported in data_quality.csv")
     a = ap.parse_args()
     data = Path(a.data_dir)
     out = Path(a.out) if a.out else data / "gait_results"
     (out / "samples_labelled").mkdir(parents=True, exist_ok=True)
     calib = json.loads(Path(a.calib).read_text())
 
-    all_steps, sway, syncs, validity = [], [], [], []
+    all_steps, sway, syncs, validity, quality = [], [], [], [], []
     example_done = False
     for f in sorted(data.glob("P*_*.csv")):
         m = re.match(r"(P\d+)_([A-Za-z]+)$", f.stem)
         if not m:
             continue
         pid, cond = m.groups()
-        t, dB = load_recording(f)
+        t, dB, info = load_recording(f, a.time_source, return_info=True)
         fs = (len(t) - 1) / (t[-1] - t[0])
+        quality.append({"participant": pid, "condition": cond, "time_source": info["time_source"],
+                        "samples": info["samples"], "lost": info["lost"],
+                        "lost_pct": round(100 * info["lost_fraction"], 3), "restarts": info["restarts"],
+                        "max_gap_ms": info["max_gap_ms"], "steps_dropped_long_gap": 0})
         Fn, Fs = to_forces(dB, calib)
         total = Fn.sum(axis=1)
 
@@ -412,6 +496,7 @@ def main():
         lo = (st[0][-1] + 0.5) if st[0] else t[0]
         hi = (st[1][0] - 0.5) if st[1] else t[-1]
         steps = [(h, o) for h, o in steps if t[h] > lo and t[o] < hi]
+        steps, quality[-1]["steps_dropped_long_gap"] = drop_steps_in_long_gaps(steps, info["long_gap"])
         feats = step_features(t, Fn, Fs, steps, fs)
         if a.outlier_mad is not None:
             feats = apply_outlier_filter(feats, a.outlier_mad)
@@ -461,6 +546,7 @@ def main():
     steps_df = pd.concat(all_steps, ignore_index=True) if all_steps else pd.DataFrame()
     steps_df.to_csv(out / "steps_features.csv", index=False, float_format="%.6g")   # times > 100 s need 6 digits
     pd.DataFrame(syncs).to_csv(out / "sync_stamps.csv", index=False)
+    pd.DataFrame(quality).to_csv(out / "data_quality.csv", index=False)
     if sway:
         pd.DataFrame(sway).to_csv(out / "standing_sway.csv", index=False, float_format="%.4g")
 

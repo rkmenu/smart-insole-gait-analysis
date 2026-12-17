@@ -238,6 +238,27 @@ def test_cv_bootstrap_ci_and_quality_flag():
     assert ga.quality_flag(20, 0) == "low" and ga.quality_flag(100, 40) == "low"
 
 
+def test_to_forces_z_calibration_and_coupling():
+    """z-based keys: vertical force from |dBz| only; xy_per_z removes compression-induced x/y before shear."""
+    n = 4
+    dB = np.zeros((n, 5, 3))
+    dB[:, 0, 2] = [0.0, 1.0, 2.0, 2.0]
+    dB[:, 0, 0] = 0.05 * dB[:, 0, 2] + np.array([0, 0, 0, 0.5])    # coupling + real shear on the last row
+    dB[:, 0, 1] = 0.03 * dB[:, 0, 2]
+    K = [[10.0, 0.0], [0.0, 10.0]]
+    old = {"normal": {"S1": {"a": 20.0, "b": 1.0}}, "shear": {"S1": {"K": K}}}
+    new = {"normal": {"S1": {"a": 99.0, "b": 9.0, "a_z": 20.0, "b_z": 1.0, "xy_per_z": [0.05, 0.03]}},
+           "shear": {"S1": {"K": K}}}
+    Fn_o, Fs_o = ga.to_forces(dB, old)
+    Fn_n, Fs_n = ga.to_forces(dB, new)
+    z = dB[:, 0, 2]
+    assert np.allclose(Fn_n[:, 0], 20 * z + z ** 2)                         # a_z/b_z used, a/b ignored
+    assert np.allclose(Fn_o[:, 0], 20 * np.linalg.norm(dB[:, 0], axis=1) + np.linalg.norm(dB[:, 0], axis=1) ** 2)
+    assert np.allclose(Fs_n[:3, 0], 0) and np.allclose(Fs_n[3, 0], [5.0, 0.0])   # only the real shear is left
+    assert Fs_o[2, 0, 0] > 0.9                                              # old file: coupling reads as shear
+    assert np.all(Fn_n[:, 1:] == 0) and np.all(Fs_n[:, 1:] == 0)            # uncalibrated sensors stay zero
+
+
 if __name__ == "__main__":
     fails = 0
     for name, fn in list(globals().items()):

@@ -3,3 +3,5 @@ __pycache__/
 gait_results/
 raw/
 conv/
+build/
+*.egg-info/

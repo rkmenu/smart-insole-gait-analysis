@@ -91,8 +91,13 @@ t_ms,counter,S1_x_mT,S1_y_mT,S1_z_mT, … ,S5_z_mT
 ```
 
 - `# baseline_mT`: the baseline the page was using when the recording stopped. Over Bluetooth this is
-  the insole's BASELINE characteristic; over USB it is the first sample after connecting (taken as a
-  provisional tare), so connect USB with the foot off.
+  the insole's BASELINE characteristic. Over USB the dashboard asks for the stored baseline with `s` when it
+  connects and after each capture; until it arrives, or if none is stored, it uses the first sample after
+  connecting (a provisional tare). The viewer always uses the first sample over USB, so connect it with the foot off.
+- File name: `<participant>_<condition>.csv` (`P01_normal.csv`) when a participant number is set in the dashboard,
+  else `insole_<date>_<time>.csv`.
+- A recording saved after the page closed unexpectedly says `recovered after the page closed while recording` in the
+  first line and may miss up to the last 2 s.
 - `t_ms`: host receive time since recording start, integer ms.
 - `counter`: from the packet or D-line (the dashboard's demo writes its own count).
 - Values in mT with 2 decimals. Any line starting `#` is a comment; readers skip it.

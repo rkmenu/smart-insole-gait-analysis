@@ -29,7 +29,7 @@ Outputs in OUT_DIR (default DATA_DIR/gait_results):
     standing_sway.csv      centre-of-pressure sway in quiet standing
     sync_stamps.csv        detected stamp times at the start/end of each walking file
     data_quality.csv       per walking file: time source, samples, lost samples (counter gaps), restarts,
-                           longest gap, steps dropped because they overlap a gap > 50 ms
+                           longest gap, steps dropped because they overlap a gap > 50 ms, sensors without signal
     event_validity.csv     (if reference events given) timing error of heel strike / toe-off
     fig_*.png
 
@@ -82,8 +82,12 @@ def load_recording(path, time_source=None, fs=SAMPLE_HZ, return_info=False):
     time_source "host" (default, the only behaviour before 1.4.0): times are the receive times t_ms written
     by the viewer, which carry BLE batching jitter of a few ms. Kept as the default so that results
     published with earlier versions reproduce exactly.
+    A failed or missing sensor streams exactly 0, 0, 0 (docs/DATA_FORMAT.md). Where that sensor has a
+    baseline, those samples are set to the baseline (no load); otherwise minus the baseline, about 12 mT,
+    would read as a large false force. Files without a baseline offset (force data) are not affected.
     With return_info=True a third value is returned: a dict with time_source, samples, lost, restarts,
-    lost_fraction, max_gap_ms, filled [n] bool, long_gap [n] bool.
+    lost_fraction, max_gap_ms, filled [n] bool, long_gap [n] bool, sensor_off [5] share of samples in
+    which the sensor gave no signal.
     """
     time_source = time_source or TIME_SOURCE
     text = Path(path).read_text().splitlines()
@@ -98,7 +102,10 @@ def load_recording(path, time_source=None, fs=SAMPLE_HZ, return_info=False):
     if base is None:
         base = np.median(B[: max(10, len(B) // 50)], axis=0)
     n = len(t)
-    info = {"time_source": "host", "samples": n, "lost": 0, "restarts": 0, "lost_fraction": 0.0,
+    zero = np.all(B == 0, axis=2)
+    off = zero & (np.any(base != 0, axis=1) | zero.all(axis=0))
+    B = np.where(off[:, :, None], base, B)
+    info = {"sensor_off": off.mean(axis=0), "time_source": "host", "samples": n, "lost": 0, "restarts": 0, "lost_fraction": 0.0,
             "max_gap_ms": 0.0, "filled": np.zeros(n, bool), "long_gap": np.zeros(n, bool)}
     cnt = df["counter"] if "counter" in df else None
     if time_source == "counter" and cnt is not None and cnt.notna().all() and n > 1:
@@ -453,7 +460,7 @@ def icc_3_1(x, y):
     return (msr - mse) / (msr + (k - 1) * mse)
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("data_dir")
     ap.add_argument("--calib", required=True)
@@ -469,7 +476,7 @@ def main():
                     help="host (default, as before 1.4.0): sample times from the receive time t_ms; counter "
                          "(recommended for insole recordings): from the firmware's sample counter, lost samples "
                          "filled and reported in data_quality.csv")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     data = Path(a.data_dir)
     out = Path(a.out) if a.out else data / "gait_results"
     (out / "samples_labelled").mkdir(parents=True, exist_ok=True)
@@ -487,7 +494,8 @@ def main():
         quality.append({"participant": pid, "condition": cond, "time_source": info["time_source"],
                         "samples": info["samples"], "lost": info["lost"],
                         "lost_pct": round(100 * info["lost_fraction"], 3), "restarts": info["restarts"],
-                        "max_gap_ms": info["max_gap_ms"], "steps_dropped_long_gap": 0})
+                        "max_gap_ms": info["max_gap_ms"], "steps_dropped_long_gap": 0,
+                        "sensor_off_pct": " ".join(f"{s}:{100 * v:.1f}" for s, v in zip(SENSORS, info["sensor_off"]) if v)})
         Fn, Fs = to_forces(dB, calib)
         total = Fn.sum(axis=1)
 

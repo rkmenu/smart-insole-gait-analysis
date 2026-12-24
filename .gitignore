@@ -5,3 +5,7 @@ raw/
 conv/
 build/
 *.egg-info/
+.venv/
+/recordings/
+/example_SYNTHETIC/
+insole_report/

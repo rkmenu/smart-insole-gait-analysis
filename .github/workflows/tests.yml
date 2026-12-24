@@ -17,3 +17,18 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install ".[test]"
       - run: python -m pytest -q tests
+      - name: Double-click starter from a clean folder (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        env: {INSOLE_ARGS: --no-open, INSOLE_NOPAUSE: "1"}
+        run: |
+          call start_windows.bat || exit /b 1
+          call start_windows.bat "example_SYNTHETIC\P01_fast.csv" || exit /b 1
+          if not exist example_SYNTHETIC\insole_report\report.html exit /b 1
+      - name: Double-click starter from a clean folder (macOS, Linux)
+        if: runner.os != 'Windows'
+        env: {INSOLE_ARGS: --no-open}
+        run: |
+          ./start_mac_linux.command
+          ./start_mac_linux.command example_SYNTHETIC/P01_fast.csv
+          test -s example_SYNTHETIC/insole_report/report.html

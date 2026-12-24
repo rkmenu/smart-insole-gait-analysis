@@ -26,10 +26,11 @@ test = ["pytest"]
 
 [project.scripts]
 gait-analysis = "gait_analysis:main"
+insole = "insole_report:main"
 
 [project.urls]
 Repository = "https://github.com/rkmenu/smart-insole-gait-analysis"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
-py-modules = ["gait_analysis", "insole_format"]
+py-modules = ["gait_analysis", "insole_format", "insole_report"]

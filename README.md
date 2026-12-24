@@ -11,16 +11,46 @@ It is research software, not a clinical or diagnostic tool.
 Unreleased (1.4.0.dev0): `--time-source counter` takes sample times from the insole firmware's sample counter
 instead of the receive time, fills lost samples and reports them in `data_quality.csv`; the recording format is
 written down in [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md) with a reference reader `src/insole_format.py`. The
-default is unchanged, so 1.3.0 results reproduce exactly (checked on the full gaitpdb run).
+default is unchanged, so 1.3.0 results reproduce exactly (checked on the full gaitpdb run). New command `insole report`
+and double-click starters: recordings in, one readable report out (below). A sensor that fails during a recording
+(it then streams 0, 0, 0) now reads as no load; before, it read as minus its baseline, a large false force.
 
 Version 1.3.0: detector v3 (local noise floor, follows slow baseline drift) is the default; a 95 % confidence
 interval of stride CV and a quality flag per recording; a second validation dataset (gaitndd); `pip install`;
 automatic tests on Windows, macOS and Linux; API reference in [docs/API.md](docs/API.md). Version 1.2.0 added an
 optional outlier-stride filter and a head-to-head comparison with PIN2GPI. Release 1.1.0 is archived on Zenodo: [doi:10.5281/zenodo.24883892](https://doi.org/10.5281/zenodo.24883892). License: MIT. Python 3, depends on NumPy, pandas, Matplotlib (SciPy for the validation script).
 
+## Quick start for insole recordings
+
+No command line needed. Python 3.9 or newer must be installed ([python.org](https://www.python.org/downloads/);
+on Windows tick "Add python.exe to PATH").
+
+1. Download this repository (green **Code** button, *Download ZIP*) and unpack it.
+2. Double-click `start_windows.bat` (Windows) or `start_mac_linux.command` (macOS, Linux). The first start installs
+   NumPy, pandas and Matplotlib into the folder `.venv` and needs internet. With no recordings yet, it makes a report
+   on a **synthetic** example.
+3. Put the CSV files saved by the dashboard into the folder `recordings` and start it again, or drag files onto
+   `start_windows.bat`. Add the bench analysis' `calibration.json` to the same folder to get newtons; without it
+   the load is shown in mT and timing still works.
+
+The report (`insole_report/report.html`, one file, works offline) says for each recording whether it is good, needs a
+check, or should not be used, and why: lost samples, a sensor without signal, saturation, an old or missing
+baseline, too few strides. Below that are cadence, stride, stance and swing times, stride variability, load per
+sensor and plots. All tables are in `insole_report/data/`.
+
+The same from a terminal after `pip install .`:
+
+```
+insole demo   my_folder                                   # synthetic example recordings
+insole report my_folder --calib calibration.json --open
+```
+
+The insole hardware has not been validated yet, so treat its results as development data.
+
 ## Repository layout
 
-`src/gait_analysis.py` the software (one command-line program); `tests/` unit and end-to-end tests on synthetic
+`src/gait_analysis.py` the software (one command-line program); `src/insole_report.py` the `insole` command
+(checks and report); `src/insole_format.py` the recording format reader; `tests/` unit and end-to-end tests on synthetic
 walks; `public_data/` conversion, validation, figure and comparison scripts for the public datasets, with our results
 (`public_data/first_version/` keeps version 1.0 for the comparison with it);
 `docs/API.md` command-line options and functions; `LICENSE.txt` MIT licence; `CITATION.cff` citation metadata;
@@ -30,7 +60,7 @@ walks; `public_data/` conversion, validation, figure and comparison scripts for 
 
 ```
 pip install ".[test]"                # installs the gait-analysis command; or: pip install -r requirements.txt
-python -m pytest -q tests            # 28 tests
+python -m pytest -q tests            # 36 tests
 ```
 
 ## Use
